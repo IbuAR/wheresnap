@@ -6,6 +6,13 @@
   import { fileName } from '../../lib/export/filename';
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
+  import { flatten } from '../../lib/editor/render';
+  import { addMark, change, newHistory, redo, undo } from '../../lib/editor/model';
+  import Editor from './Editor.svelte';
+  import Toolbar from './Toolbar.svelte';
+  import ToolOptions from './ToolOptions.svelte';
+  import Zoom from './Zoom.svelte';
+  import type { Settings as ToolSettings, Tool } from './tools';
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose, type Composed } from '../../lib/compose/draw';
   import { getSettings, type Settings } from '../../lib/settings';
@@ -18,21 +25,38 @@
   let gone = $state(false);
   let page = $state<Composed>({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
   let width = $state(0);
+  let height = $state(0);
   let label = $state('');
 
   let notice = $state<{ kind: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   let panel = $state(false);
+  let dpr = $state(1);
+  let history = $state.raw(newHistory());
+  let tool = $state<Tool>('select');
+  let toolSettings = $state<ToolSettings>({ colour: 'red', thickness: 4 });
+  let zoom = $state(1);
+  /** Where the page's top-left is in the image, in CSS pixels. */
+  const origin = $derived({ x: page.pageLeft / dpr, y: page.pageTop / dpr });
+  const size = $derived({ width, height });
+  const image = () => flatten(canvas, history.present.marks, origin, dpr);
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') panel = false;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) {
+      e.preventDefault();
+      history = e.shiftKey ? redo(history) : undo(history);
+    }
+  }
   let name = $state('');
   let type = $state<Settings['fileType']>('png');
   let pages = $state<Settings['pdfPages']>('long');
-  let dpr = $state(1);
   let address = $state.raw<Composed['address']>();
 
   async function copy() {
     notice = null;
     try {
-      await copyImage(canvas);
+      await copyImage(image);
       notice = { kind: 'success', text: 'Copied. Paste it into your bug report or message.' };
     } catch {
       notice = { kind: 'error', text: 'The image couldn’t be copied. Download it instead.' };
@@ -52,6 +76,9 @@
     const info = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
     page = await compose(record, settings.bar ? info : null, canvas, { position: settings.position, colour: settings.barColour });
     width = canvas.width / record.dpr;
+    height = canvas.height / record.dpr;
+    // Shrunk to fit the window to begin with; never enlarged.
+    zoom = Math.min(1, (window.innerWidth - 40) / width);
     address = page.address;
     label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
     name = fileName(settings.fileName, record);
@@ -62,6 +89,16 @@
 
 <header>
   <Brand />
+  {#if ready}
+    <Toolbar
+      {tool}
+      canUndo={history.past.length > 0}
+      canRedo={history.future.length > 0}
+      ontool={(t) => (tool = t)}
+      onundo={() => (history = undo(history))}
+      onredo={() => (history = redo(history))}
+    />
+  {/if}
   <div class="actions">
     {#if !gone}
       <Button icon="copy" disabled={!ready} onclick={copy}>Copy</Button>
@@ -69,15 +106,19 @@
     {/if}
   </div>
 </header>
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (panel = false)} />
+<svelte:window {onkeydown} />
 {#if panel}
-  <DownloadPanel {canvas} bind:name bind:type bind:pages {address} {dpr} />
+  <DownloadPanel {image} bind:name bind:type bind:pages {address} {dpr} />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}
     <h2 class="title">This capture is no longer available</h2>
     <p class="muted">Captures are deleted when you close their tab, unless history is on.<br />Take the screenshot again to continue.</p>
     <Button kind="secondary" onclick={() => browser.runtime.openOptionsPage()}>Open history options</Button>
+  {/if}
+  {#if ready}
+    <ToolOptions {tool} settings={toolSettings} onchange={(patch) => (toolSettings = { ...toolSettings, ...patch })} />
+    <Zoom {zoom} onchange={(z) => (zoom = z)} />
   {/if}
   {#if notice}
     <div class="notice" style:width="{width}px"><Message kind={notice.kind}>{notice.text}</Message></div>
@@ -91,9 +132,21 @@
       data-page-top={page.pageTop}
       data-page-width={page.pageWidth}
       data-page-height={page.pageHeight}
-      style:width="{width}px"
+      data-css-width={width}
+      style:width="{width * zoom}px"
       aria-label={label}
     ></canvas>
+    {#if ready}
+      <Editor
+        doc={history.present}
+        {tool}
+        settings={toolSettings}
+        {size}
+        {origin}
+        {zoom}
+        onadd={(mark) => (history = change(history, addMark(history.present, mark)))}
+      />
+    {/if}
   </div>
 </main>
 
@@ -105,7 +158,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 64px;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 64px;
     padding: 0 20px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
@@ -113,9 +168,10 @@
   main {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: safe center;
     gap: 20px;
-    padding: 48px 20px 20px;
+    padding: 20px 20px 72px;
+    overflow-x: auto;
   }
   .actions {
     display: flex;
@@ -132,11 +188,10 @@
     text-align: center;
   }
   .capture {
-    max-width: 100%;
+    position: relative;
   }
   canvas {
     display: block;
-    max-width: 100%;
     height: auto;
     background: #fff;
     box-shadow: var(--shadow);

@@ -43,6 +43,7 @@
     ]
   },
   "dependencies": {
-    "jspdf": "4.2.1"
+    "jspdf": "4.2.1",
+    "konva": "10.14.0"
   }
 }

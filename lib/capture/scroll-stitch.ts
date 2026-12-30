@@ -2,6 +2,7 @@ import type { Part, Shot } from '../types';
 import type { CaptureApi, Tab } from './api';
 import { PageChanged } from './errors';
 import { measurePage, scrollPage } from './page';
+import { maxPageHeight } from './limits';
 import { loadLazyContent } from './preload';
 import { nextPaint } from './visible';
 import { hideRepeats, preparePage, restorePage } from './page-state';
@@ -31,7 +32,9 @@ async function stitch(api: CaptureApi, tab: Tab, { isCancelled, onPart }: Option
   await api.run(tab.id, loadLazyContent, [LOAD_CAP]);
   // Measured afterwards: the page may have grown.
   const size = await api.run(tab.id, measurePage, []);
-  const count = Math.max(1, Math.ceil(size.height / size.viewportHeight));
+  const limit = maxPageHeight(size.dpr);
+  const height = Math.min(Math.max(size.height, size.viewportHeight), limit);
+  const count = Math.max(1, Math.ceil(height / size.viewportHeight));
   const parts: Part[] = [];
   // A capture of another tab or page must never end up in this image.
   const check = async () => {
@@ -50,5 +53,5 @@ async function stitch(api: CaptureApi, tab: Tab, { isCancelled, onPart }: Option
     parts.push({ blob, x: 0, y });
     onPart?.(i + 1, count);
   }
-  return { parts, width: size.width, height: Math.max(size.height, size.viewportHeight), dpr: size.dpr, cut: false };
+  return { parts, width: size.width, height, dpr: size.dpr, cut: size.height > limit };
 }

@@ -45,6 +45,7 @@
     width = canvas.width / record.dpr;
     label = `Screenshot of ${info.title}, ${info.url}, ${info.time}`;
     name = defaultName(record.url, record.time);
+    if (record.cut) notice = { kind: 'warning', text: 'This page is too tall to capture in full. The image stops before the end of the page.' };
     ready = true;
   });
 </script>

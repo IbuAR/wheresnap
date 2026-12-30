@@ -1,9 +1,22 @@
 <script lang="ts">
   import Choice from '../../lib/ui/Choice.svelte';
-  import type { Colour } from '../../lib/editor/model';
+  import Icon from '../../lib/ui/Icon.svelte';
+  import type { Colour, Mark } from '../../lib/editor/model';
   import type { Settings, Tool } from './tools';
 
-  let { tool, settings, onchange }: { tool: Tool; settings: Settings; onchange: (patch: Partial<Settings>) => void } = $props();
+  type Props = {
+    tool: Tool;
+    settings: Settings;
+    selected: Mark | undefined;
+    onchange: (patch: Partial<Settings>) => void;
+    ondelete: () => void;
+  };
+  let { tool, settings, selected, onchange, ondelete }: Props = $props();
+
+  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow' };
+  /** With the select tool the options belong to the chosen mark; otherwise to the tool. */
+  const about = $derived(tool === 'select' ? selected?.type : tool);
+  const colour = $derived(tool === 'select' ? selected?.colour : settings.colour);
 
   const COLOURS: Colour[] = ['red', 'blue', 'green', 'yellow', 'black'];
   const THICKNESS = [
@@ -13,21 +26,19 @@
   ] as const;
 </script>
 
-{#if tool === 'arrow'}
+{#if about}
   <div class="options" role="group" aria-label="Tool options">
-    <span class="small muted">Colour</span>
-    {#each COLOURS as colour (colour)}
-      <button
-        type="button"
-        class="swatch"
-        aria-label={colour}
-        aria-pressed={settings.colour === colour}
-        style:--swatch="var(--mark-{colour})"
-        onclick={() => onchange({ colour })}
-      ></button>
+    <span class="small muted">{tool === 'select' ? `${NAMES[selected!.type]} selected` : 'Colour'}</span>
+    {#each COLOURS as c (c)}
+      <button type="button" class="swatch" aria-label={c} aria-pressed={colour === c} style:--swatch="var(--mark-{c})" onclick={() => onchange({ colour: c })}></button>
     {/each}
-    <span class="small muted">Thickness</span>
-    <Choice label="Thickness" value={String(settings.thickness)} options={THICKNESS} onchange={(v) => onchange({ thickness: Number(v) })} />
+    {#if tool === 'arrow'}
+      <span class="small muted">Thickness</span>
+      <Choice label="Thickness" value={String(settings.thickness)} options={THICKNESS} onchange={(v) => onchange({ thickness: Number(v) })} />
+    {/if}
+    {#if tool === 'select'}
+      <button type="button" class="delete" onclick={ondelete}><Icon name="trash" size={18} />Delete</button>
+    {/if}
   </div>
 {/if}
 
@@ -42,6 +53,19 @@
     border: 1px solid var(--line);
     border-radius: var(--corner-panel);
     box-shadow: var(--shadow);
+  }
+  .delete {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    background: var(--surface);
+    border: 1px solid var(--field-line);
+    border-radius: var(--corner-control);
+    color: var(--danger);
+    font-weight: 600;
+    cursor: pointer;
   }
   .swatch {
     width: 28px;

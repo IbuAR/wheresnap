@@ -12,4 +12,5 @@ export const COLORS = {
   'mark-green': '#16784a',
   'mark-yellow': '#ffd84a',
   'mark-black': '#14181b',
+  'primary': '#0b4ea2',
 } as const;

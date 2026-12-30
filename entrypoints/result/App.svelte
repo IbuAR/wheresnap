@@ -7,7 +7,7 @@
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { flatten } from '../../lib/editor/render';
-  import { addMark, change, newHistory, redo, undo } from '../../lib/editor/model';
+  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Doc } from '../../lib/editor/model';
   import Editor from './Editor.svelte';
   import Toolbar from './Toolbar.svelte';
   import ToolOptions from './ToolOptions.svelte';
@@ -36,14 +36,36 @@
   let tool = $state<Tool>('select');
   let toolSettings = $state<ToolSettings>({ colour: 'red', thickness: 4 });
   let zoom = $state(1);
+  let selectedId = $state<string | null>(null);
+  const selected = $derived(history.present.marks.find((m) => m.id === selectedId));
   /** Where the page's top-left is in the image, in CSS pixels. */
   const origin = $derived({ x: page.pageLeft / dpr, y: page.pageTop / dpr });
   const size = $derived({ width, height });
   const image = () => flatten(canvas, history.present.marks, origin, dpr);
 
+  const apply = (next: Doc) => (history = change(history, next));
+  const remove = () => selected && apply(removeMark(history.present, selected.id));
+
+  function setOptions(patch: Partial<ToolSettings>) {
+    toolSettings = { ...toolSettings, ...patch };
+    // The chosen mark follows its options.
+    if (!selected || (tool !== 'select' && tool !== selected.type)) return;
+    const changed = {
+      ...selected,
+      ...(patch.colour && { colour: patch.colour }),
+      ...(patch.thickness && { width: patch.thickness }),
+    };
+    apply(replaceMark(history.present, changed));
+  }
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') panel = false;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) {
+    const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
+    if (e.key === 'Escape') {
+      panel = false;
+      selectedId = null;
+    }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) remove();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
       e.preventDefault();
       history = e.shiftKey ? redo(history) : undo(history);
     }
@@ -94,7 +116,10 @@
       {tool}
       canUndo={history.past.length > 0}
       canRedo={history.future.length > 0}
-      ontool={(t) => (tool = t)}
+      ontool={(t) => {
+        tool = t;
+        selectedId = null;
+      }}
       onundo={() => (history = undo(history))}
       onredo={() => (history = redo(history))}
     />
@@ -117,7 +142,10 @@
     <Button kind="secondary" onclick={() => browser.runtime.openOptionsPage()}>Open history options</Button>
   {/if}
   {#if ready}
-    <ToolOptions {tool} settings={toolSettings} onchange={(patch) => (toolSettings = { ...toolSettings, ...patch })} />
+    <!-- Always takes its space, so the image doesn't move when the options change. -->
+    <div class="options-row">
+      <ToolOptions {tool} settings={toolSettings} {selected} onchange={setOptions} ondelete={remove} />
+    </div>
     <Zoom {zoom} onchange={(z) => (zoom = z)} />
   {/if}
   {#if notice}
@@ -144,7 +172,10 @@
         {size}
         {origin}
         {zoom}
-        onadd={(mark) => (history = change(history, addMark(history.present, mark)))}
+        selected={selectedId}
+        onselect={(id) => (selectedId = id)}
+        onadd={(mark) => apply(addMark(history.present, mark))}
+        onedit={(mark) => apply(replaceMark(history.present, mark))}
       />
     {/if}
   </div>
@@ -176,6 +207,13 @@
   .actions {
     display: flex;
     gap: 8px;
+  }
+  .options-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    min-height: 54px;
   }
   .notice {
     max-width: 100%;

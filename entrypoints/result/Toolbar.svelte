@@ -13,7 +13,10 @@
   };
   let { tool, canUndo, canRedo, ontool, onundo, onredo }: Props = $props();
 
-  const TOOLS: { id: Tool; label: string; icon: IconName }[] = [{ id: 'arrow', label: 'Arrow', icon: 'arrow' }];
+  const TOOLS: { id: Tool; label: string; icon: IconName }[] = [
+    { id: 'select', label: 'Select', icon: 'select' },
+    { id: 'arrow', label: 'Arrow', icon: 'arrow' },
+  ];
 </script>
 
 <div class="toolbar" role="toolbar" aria-label="Editing tools">

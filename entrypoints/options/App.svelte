@@ -50,6 +50,13 @@
         <span class="label">Time</span>
         <Choice label="Time" value={settings.time} options={[{ value: 'local', label: 'Local' }, { value: 'utc', label: 'UTC' }]} onchange={(time) => set({ time })} />
       </div>
+      <div class="row">
+        <span>
+          <span class="label">Hide the query in addresses</span><br />
+          <span class="small muted">Removes everything after ? or #, which can contain private details.</span>
+        </span>
+        <Toggle label="Hide the query in addresses" checked={settings.hideQuery} onchange={(hideQuery) => set({ hideQuery })} />
+      </div>
     </section>
 
     <section aria-labelledby="shortcuts">

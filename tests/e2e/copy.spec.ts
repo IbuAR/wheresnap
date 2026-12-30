@@ -12,6 +12,7 @@ test('copy: puts the image with the bar on the clipboard and says so', async ({ 
       return write(items);
     };
   });
+  await result.bringToFront(); // the clipboard is only writable from the focused window
   await result.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(result.getByRole('status')).toHaveText('Copied. Paste it into your bug report or message.');
   const copied = await result.evaluate(async () => {

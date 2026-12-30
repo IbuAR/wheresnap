@@ -1,6 +1,7 @@
 <script lang="ts">
   import { browser } from 'wxt/browser';
   import Toggle from '../../lib/ui/Toggle.svelte';
+  import { stripQuery } from '../../lib/address';
   import { formatTime } from '../../lib/compose/layout';
   import { getSettings, updateSettings, type Settings } from '../../lib/settings';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -33,7 +34,7 @@
     if (blocked) failure = FAILURES.blocked;
     currentTab = tab?.id;
     settings = await getSettings();
-    preview = { title: tab?.title ?? '', address: (tab?.url ?? '').replace(/^https?:\/\//, ''), time: formatTime(Date.now(), settings.time) };
+    preview = { title: tab?.title ?? '', address: (settings.hideQuery ? stripQuery(tab?.url ?? '') : (tab?.url ?? '')).replace(/^https?:\/\//, ''), time: formatTime(Date.now(), settings.time) };
     await show(await getJob(), true);
   }
   async function show(job: Job | undefined, opening = false) {

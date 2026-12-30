@@ -33,8 +33,9 @@ async function write(job: Job | null, tabId: number | undefined) {
   try {
     await browser.action.setBadgeBackgroundColor({ tabId, color: failed ? '#b8233a' : '#16222f' });
     await browser.action.setBadgeTextColor({ tabId, color: '#ffffff' });
-    await browser.action.setBadgeText({ tabId, text });
+    // The tooltip first, so it is there as soon as the badge is.
     await browser.action.setTitle({ tabId, title: failed ? `Wheresnap: ${FAILURES[job.reason]}` : 'Wheresnap' });
+    await browser.action.setBadgeText({ tabId, text });
   } catch {
     // The tab has been closed; there is no icon to update.
   }

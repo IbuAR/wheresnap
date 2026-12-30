@@ -6,6 +6,8 @@ import { isBlocked, PageChanged, type FailReason } from '../lib/capture/errors';
 import { getJob, setJob } from '../lib/capture/job';
 import { Cancelled } from '../lib/capture/scroll-stitch';
 import { forgetTab, purgeCaptures, putCapture } from '../lib/store/temporary';
+import { stripQuery } from '../lib/address';
+import { getSettings } from '../lib/settings';
 import { COLORS } from '../lib/compose/colors';
 import type { CaptureMode, CaptureRecord, Message, Shot } from '../lib/types';
 
@@ -84,7 +86,12 @@ async function guard(tab: Tab, work: () => Promise<void>) {
 }
 
 async function openResult(tab: Tab, mode: CaptureMode, time: number, shot: Shot) {
-  const record: CaptureRecord = { ...shot, id: crypto.randomUUID(), mode, time, title: tab.title, url: tab.url };
+  const { hideQuery } = await getSettings();
+  // Removed before it is stored, so the full address is nowhere.
+  const url = hideQuery ? stripQuery(tab.url) : tab.url;
+  // A page without a title has its address as the title.
+  const title = hideQuery && /^\S+[?#]/.test(tab.title) ? stripQuery(tab.title) : tab.title;
+  const record: CaptureRecord = { ...shot, id: crypto.randomUUID(), mode, time, title, url };
   await putCapture(record);
   const result = await browser.tabs.create({ url: browser.runtime.getURL(`/result.html?id=${record.id}`), windowId: tab.windowId });
   await putCapture({ ...record, tabId: result.id });

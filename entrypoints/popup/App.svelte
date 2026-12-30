@@ -4,7 +4,8 @@
   import Brand from '../../lib/ui/Brand.svelte';
   import Notice from '../../lib/ui/Message.svelte';
   import { FAILURES, isBlocked } from '../../lib/capture/errors';
-  import { getJob, setJob } from '../../lib/capture/job';
+  import Button from '../../lib/ui/Button.svelte';
+  import { getJob, setJob, watchJob, type Job } from '../../lib/capture/job';
   import type { CaptureMode, Message } from '../../lib/types';
 
   const MODES = [
@@ -18,27 +19,41 @@
 
   let blocked = $state(false);
   let failure = $state('');
+  let progress = $state<{ done: number; total: number } | null>(null);
+  let currentTab: number | undefined;
 
   async function load() {
     const [tab] = target ? [await browser.tabs.get(Number(target))] : await browser.tabs.query({ active: true, currentWindow: true });
     blocked = isBlocked(tab?.url);
     if (blocked) failure = FAILURES.blocked;
-    const job = await getJob();
-    if (job?.state === 'failed' && job.tabId === tab?.id) {
+    currentTab = tab?.id;
+    await show(await getJob(), true);
+  }
+  async function show(job: Job | undefined, opening = false) {
+    if (job && job.tabId !== currentTab) return;
+    progress = job?.state === 'running' ? job : null;
+    if (job?.state === 'failed') {
       failure = FAILURES[job.reason];
-      await setJob(null, job.tabId);
+      // Seen when the popup was opened: take it off the icon.
+      if (opening) await setJob(null, job.tabId);
     }
   }
+
+  watchJob((job) => void show(job));
   void load();
 
   // Whatever the user has set, not the suggested keys.
   let keys = $state<Record<string, string>>({});
   void browser.commands.getAll().then((all) => (keys = Object.fromEntries(all.map((c) => [c.name, c.shortcut ?? '']))));
 
+  const cancel = () => browser.runtime.sendMessage({ type: 'cancel' } satisfies Message);
+
   async function start(mode: CaptureMode) {
     const message: Message = { type: 'capture', mode, tabId: target ? Number(target) : undefined };
+    failure = '';
     await browser.runtime.sendMessage(message);
-    window.close();
+    // A full page takes a while, so the popup stays to show progress.
+    if (mode !== 'full') window.close();
   }
 </script>
 
@@ -46,6 +61,14 @@
   <header>
     <Brand />
   </header>
+  {#if progress}
+    <section>
+      <h2 class="heading">Capturing full page</h2>
+      <p class="muted">Part {Math.min(progress.done + 1, progress.total)} of {progress.total}. Keep this tab open until it finishes.</p>
+      <progress max={progress.total} value={progress.done} aria-label="Capture progress"></progress>
+      <Button kind="secondary" wide onclick={cancel}>Cancel</Button>
+    </section>
+  {:else}
   {#if failure}
     <Notice kind="error">{failure}</Notice>
   {/if}
@@ -58,6 +81,7 @@
       </button>
     {/each}
   </div>
+  {/if}
 </main>
 
 <style>
@@ -75,6 +99,24 @@
     min-height: 36px;
     padding-left: 8px;
   }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 8px 4px;
+  }
+  progress {
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--line);
+  }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--primary); }
+  progress::-moz-progress-bar { background: var(--primary); }
   .modes {
     display: flex;
     flex-direction: column;

@@ -31,7 +31,8 @@ export function restorePage() {
  */
 export function hideRepeats(isFirst: boolean, isLast: boolean) {
   const state = (globalThis as unknown as { __wheresnap?: State }).__wheresnap;
-  if (!state) return;
+  // Gone means the page was reloaded or replaced.
+  if (!state) return false;
   const keep = (element: HTMLElement) => {
     if (!state.styles.has(element)) state.styles.set(element, element.getAttribute('style'));
   };
@@ -51,4 +52,5 @@ export function hideRepeats(isFirst: boolean, isLast: boolean) {
       element.style.setProperty('visibility', show ? 'visible' : 'hidden', 'important');
     }
   }
+  return true;
 }

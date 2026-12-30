@@ -16,8 +16,15 @@ export function watchJob(listener: (job: Job | undefined) => void) {
   });
 }
 
-/** Stores the job and shows it on the toolbar icon. */
-export async function setJob(job: Job | null, tabId = job?.tabId) {
+let queue: Promise<void> = Promise.resolve();
+
+/** Stores the job and shows it on the toolbar icon. Calls take effect in the order made. */
+export function setJob(job: Job | null, tabId = job?.tabId): Promise<void> {
+  queue = queue.then(() => write(job, tabId)).catch((error) => console.warn('Job status not saved', error));
+  return queue;
+}
+
+async function write(job: Job | null, tabId: number | undefined) {
   if (job) await browser.storage.session.set({ job });
   else await browser.storage.session.remove('job');
   if (tabId === undefined) return;

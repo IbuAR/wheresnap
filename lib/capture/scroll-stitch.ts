@@ -1,5 +1,6 @@
 import type { Part, Shot } from '../types';
 import type { CaptureApi, Tab } from './api';
+import { PageChanged } from './errors';
 import { measurePage, scrollPage } from './page';
 import { loadLazyContent } from './preload';
 import { nextPaint } from './visible';
@@ -26,19 +27,28 @@ export async function captureFullPage(api: CaptureApi, tab: Tab, options: Option
   }
 }
 
-async function stitch(api: CaptureApi, tab: Tab, { isCancelled }: Options): Promise<Shot> {
+async function stitch(api: CaptureApi, tab: Tab, { isCancelled, onPart }: Options): Promise<Shot> {
   await api.run(tab.id, loadLazyContent, [LOAD_CAP]);
   // Measured afterwards: the page may have grown.
   const size = await api.run(tab.id, measurePage, []);
   const count = Math.max(1, Math.ceil(size.height / size.viewportHeight));
   const parts: Part[] = [];
+  // A capture of another tab or page must never end up in this image.
+  const check = async () => {
+    if (isCancelled?.()) throw new Cancelled();
+    if (!(await api.isShowing(tab))) throw new PageChanged();
+  };
+  onPart?.(0, count);
   for (let i = 0; i < count; i++) {
     if (i) await api.wait(BETWEEN_CAPTURES);
-    if (isCancelled?.()) throw new Cancelled();
+    await check();
     const y = await api.run(tab.id, scrollPage, [i * size.viewportHeight]);
-    await api.run(tab.id, hideRepeats, [i === 0, i === count - 1]);
+    if (!(await api.run(tab.id, hideRepeats, [i === 0, i === count - 1]))) throw new PageChanged();
     await api.run(tab.id, nextPaint, []);
-    parts.push({ blob: await api.captureVisible(tab.windowId), x: 0, y });
+    const blob = await api.captureVisible(tab.windowId);
+    await check();
+    parts.push({ blob, x: 0, y });
+    onPart?.(i + 1, count);
   }
   return { parts, width: size.width, height: Math.max(size.height, size.viewportHeight), dpr: size.dpr, cut: false };
 }

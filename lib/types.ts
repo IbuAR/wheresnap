@@ -24,5 +24,6 @@ export type CaptureRecord = Shot & {
 };
 
 export type Message =
+  | { type: 'cancel' }
   | { type: 'capture'; mode: CaptureMode; tabId?: number }
   | { type: 'area'; start: { x: number; y: number }; end: { x: number; y: number }; view: { width: number; height: number; dpr: number } };

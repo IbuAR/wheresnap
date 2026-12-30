@@ -3,15 +3,20 @@ import { browserApi, type Tab } from '../lib/capture/api';
 import { capture } from '../lib/capture';
 import { cropShot, rectFrom, selectionOverlay } from '../lib/capture/area';
 import { isBlocked, PageChanged, type FailReason } from '../lib/capture/errors';
-import { setJob } from '../lib/capture/job';
+import { getJob, setJob } from '../lib/capture/job';
+import { Cancelled } from '../lib/capture/scroll-stitch';
 import { forgetTab, purgeCaptures, putCapture } from '../lib/store/temporary';
 import { COLORS } from '../lib/compose/colors';
 import type { CaptureMode, CaptureRecord, Message, Shot } from '../lib/types';
 
 /** Coordinates only; keeps no state in memory because the browser may stop it at any time. */
 export default defineBackground(() => {
+  // A job still "running" when the background starts belongs to a capture that was cut off.
+  void getJob().then((job) => (job?.state === 'running' && !running ? setJob(null, job.tabId) : undefined));
+
   browser.runtime.onMessage.addListener((message: Message, sender) => {
     if (message.type === 'capture') void start(message.mode, message.tabId);
+    if (message.type === 'cancel') cancelled = true;
     if (message.type === 'area' && sender.tab?.id !== undefined) void finishArea(sender.tab.id, message);
   });
   browser.commands.onCommand.addListener((command) => {
@@ -22,6 +27,9 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => void purgeCaptures());
 });
 
+let running = false;
+let cancelled = false;
+
 async function findTab(tabId?: number): Promise<Tab> {
   const tab = tabId === undefined
     ? (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0]!
@@ -31,6 +39,7 @@ async function findTab(tabId?: number): Promise<Tab> {
 }
 
 async function start(mode: CaptureMode, tabId?: number) {
+  if (running) return;
   const tab = await findTab(tabId);
   await setJob(null, tab.id);
   if (isBlocked(tab.url)) return fail(tab.id, 'blocked');
@@ -38,8 +47,18 @@ async function start(mode: CaptureMode, tabId?: number) {
     // The selection layer answers with an 'area' message once the user has dragged.
     if (mode === 'area') return void (await browserApi.run(tab.id, selectionOverlay, [COLORS['bar-dark-bg']]));
     const time = Date.now();
-    const shot = await capture(browserApi, tab, mode);
-    if (shot) await openResult(tab, mode, time, shot);
+    running = true;
+    cancelled = false;
+    try {
+      const shot = await capture(browserApi, tab, mode, {
+        isCancelled: () => cancelled,
+        onPart: (done, total) => void setJob({ tabId: tab.id, state: 'running', done, total }),
+      });
+      await setJob(null, tab.id);
+      if (shot) await openResult(tab, mode, time, shot);
+    } finally {
+      running = false;
+    }
   });
 }
 
@@ -58,6 +77,7 @@ async function guard(tab: Tab, work: () => Promise<void>) {
   try {
     await work();
   } catch (error) {
+    if (error instanceof Cancelled) return void (await setJob(null, tab.id));
     console.warn('Capture failed', error);
     await fail(tab.id, error instanceof PageChanged ? 'changed' : 'blocked');
   }

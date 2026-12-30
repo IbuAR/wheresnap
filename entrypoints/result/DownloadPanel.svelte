@@ -4,6 +4,7 @@
   import { downloadBlob } from '../../lib/export/download';
   import { toBlob } from '../../lib/export/encode';
   import { EXTENSIONS, safeName } from '../../lib/export/filename';
+  import { sha256 } from '../../lib/export/hash';
   import Choice from '../../lib/ui/Choice.svelte';
   import type { PdfAddress } from '../../lib/export/pdf';
   import type { Settings } from '../../lib/settings';
@@ -29,6 +30,8 @@
   ] as const;
   const label = $derived(type.toUpperCase());
   let saved = $state('');
+  let fingerprint = $state('');
+  let copied = $state(false);
   let failed = $state(false);
 
   const jpegOf = async (source: HTMLCanvasElement) => new Uint8Array(await (await toBlob(source, 'image/jpeg', 0.92)).arrayBuffer());
@@ -65,11 +68,18 @@
     return type === 'jpeg' ? toBlob(canvas, 'image/jpeg', 0.92) : toBlob(canvas);
   }
 
+  async function copyFingerprint() {
+    await navigator.clipboard.writeText(fingerprint);
+    copied = true;
+  }
+
   async function download() {
     failed = false;
     try {
       const filename = `${safeName(name)}.${EXTENSIONS[type]}`;
-      await downloadBlob(await exportFile(), filename);
+      const file = await exportFile();
+      await downloadBlob(file, filename);
+      fingerprint = await sha256(file);
       saved = filename;
     } catch {
       failed = true;
@@ -80,6 +90,10 @@
 <div class="panel" role="dialog" aria-label="Download">
   {#if saved}
     <Message kind="success">Downloaded {saved}</Message>
+    <p class="label">File fingerprint (SHA-256)</p>
+    <p class="small muted">Keep this to check later that the file hasn’t changed.</p>
+    <p class="hash small" data-testid="fingerprint">{fingerprint}</p>
+    <Button kind="secondary" icon={copied ? 'check' : 'copy'} wide onclick={copyFingerprint}>{copied ? 'Copied' : 'Copy fingerprint'}</Button>
   {:else}
     {#if failed}<Message kind="error">The file couldn’t be saved. Try again.</Message>{/if}
     <span class="label">File type</span>
@@ -110,6 +124,12 @@
     border: 1px solid var(--line);
     border-radius: var(--corner-panel);
     box-shadow: var(--shadow);
+  }
+  .hash {
+    padding: 10px 12px;
+    background: var(--subtle);
+    border-radius: var(--corner-control);
+    overflow-wrap: anywhere;
   }
   input {
     width: 100%;

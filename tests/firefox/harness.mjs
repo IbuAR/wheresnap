@@ -84,7 +84,18 @@ export async function resultTab(driver) {
 
 export async function capture(driver, mode) {
   const page = await openPopup(driver);
-  await (await button(driver, mode)).click();
+  // A script click: at pixel ratio 2 the popup-as-tab is too narrow for WebDriver to scroll to.
+  await driver.executeScript('arguments[0].click()', await button(driver, mode));
+  if (mode === 'Full page') {
+    // Switching tabs would fail the capture, so wait from here without switching.
+    // Asked of Firefox's own window: a script in a page can go unanswered while tabs are switching.
+    await driver.setContext(firefox.Context.CHROME);
+    await driver.wait(
+      () => driver.executeScript(`return gBrowser.tabs.some((t) => t.linkedBrowser.currentURI.spec.includes('/result.html'))`),
+      60_000,
+    );
+    await driver.setContext(firefox.Context.CONTENT);
+  }
   await resultTab(driver);
   return page;
 }

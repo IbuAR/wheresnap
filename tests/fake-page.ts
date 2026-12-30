@@ -9,6 +9,7 @@ export function fakePage(size: { width: number; height: number; viewportHeight: 
   const answers: Record<string, (...args: unknown[]) => unknown> = {
     measurePage: () => ({ width: size.width, height: size.height, viewportHeight: size.viewportHeight, dpr: size.dpr ?? 1 }),
     hideRepeats: () => true,
+    layOutWholePage: () => true,
     scrollPage: (y) => (scrollY = Math.max(0, Math.min(y as number, size.height - size.viewportHeight))),
   };
   const api: CaptureApi = {

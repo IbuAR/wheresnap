@@ -63,3 +63,63 @@ cases.push([
     assert.deepEqual(await pixel(driver, 61, 41), [255, 255, 255]);
   },
 ]);
+
+/** Colour of marker i in markers.html. */
+const marker = (i) => [20 + (i % 16) * 14, 20 + Math.floor(i / 16) * 16, 160];
+
+/** Runs of one colour down a column of the captured page. */
+const runs = (driver, rgb) =>
+  driver.executeScript(
+    `const [r, g, b] = arguments[0]; const c = document.querySelector('[data-testid="capture"]');
+     const d = c.getContext('2d').getImageData(10, +c.dataset.pageTop, 1, +c.dataset.pageHeight).data; const out = [];
+     for (let y = 0; y < d.length / 4; y++) {
+       if (d[y * 4] !== r || d[y * 4 + 1] !== g || d[y * 4 + 2] !== b) continue;
+       if (out.length && out[out.length - 1][1] === y - 1) out[out.length - 1][1] = y; else out.push([y, y]);
+     }
+     return out;`,
+    rgb,
+  );
+
+cases.push(
+  [
+    'full page: every marker once, in order',
+    async ({ driver, assert, capture, info, pixel, PAGES }) => {
+      await driver.get(`${PAGES}/markers.html?n=30`);
+      await capture(driver, 'Full page');
+      assert.equal((await info(driver)).pageHeight, 6000);
+      for (let i = 0; i < 30; i++) {
+        assert.deepEqual(await pixel(driver, 5, i * 200 + 10), marker(i), `top of marker ${i}`);
+        assert.deepEqual(await pixel(driver, 5, i * 200 + 190), marker(i), `bottom of marker ${i}`);
+      }
+    },
+  ],
+  [
+    'full page: sticky header once, fixed footer once',
+    async ({ driver, assert, capture, PAGES }) => {
+      await driver.get(`${PAGES}/sticky.html`);
+      await capture(driver, 'Full page');
+      assert.deepEqual(await runs(driver, [255, 0, 0]), [[0, 59]]);
+      assert.deepEqual(await runs(driver, [0, 255, 0]), [[60, 99]]);
+      assert.deepEqual(await runs(driver, [0, 0, 255]), [[2870, 2899]]);
+    },
+  ],
+  [
+    'full page: lazy images are loaded',
+    async ({ driver, assert, capture, pixel, PAGES }) => {
+      await driver.get(`${PAGES}/lazy.html`);
+      await capture(driver, 'Full page');
+      assert.deepEqual(await pixel(driver, 50, 2950), [0, 255, 0]);
+      assert.deepEqual(await pixel(driver, 50, 5950), [0, 255, 0]);
+    },
+  ],
+  [
+    'full page: a very tall page is cut with a warning',
+    async ({ driver, assert, capture, info, css, PAGES }) => {
+      await driver.get(`${PAGES}/tall.html`);
+      await capture(driver, 'Full page');
+      assert.equal((await info(driver)).pageHeight, 30000);
+      assert.match(await (await css(driver, '.notice p')).getText(), /too tall to capture in full/);
+    },
+    { dpr: 2 },
+  ],
+);

@@ -19,7 +19,7 @@ try {
       console.log(`  ok    ${name}`);
     } catch (e) {
       failed++;
-      console.log(`  FAIL  ${name}\n        ${String(e.message ?? e).split('\n').slice(0, 6).join('\n        ')}`);
+      console.log(`  FAIL  ${name}\n        ${String(process.env.TRACE ? e.stack : (e.message ?? e)).split('\n').slice(0, 14).join('\n        ')}`);
     } finally {
       await ff.quit();
     }

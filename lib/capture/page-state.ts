@@ -54,3 +54,28 @@ export function hideRepeats(isFirst: boolean, isLast: boolean) {
   }
   return true;
 }
+
+/**
+ * For capturing the whole page in one go: sticky elements go back into the flow, and fixed ones
+ * that sit in the lower half of the window are moved to the bottom of the page.
+ */
+export function layOutWholePage(height: number) {
+  const state = (globalThis as unknown as { __wheresnap?: State }).__wheresnap;
+  if (!state) return false;
+  scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  const root = document.scrollingElement ?? document.documentElement;
+  for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+    const { position, translate } = getComputedStyle(element);
+    if (position !== 'sticky' && position !== 'fixed') continue;
+    if (!state.styles.has(element)) state.styles.set(element, element.getAttribute('style'));
+    if (position === 'sticky') {
+      element.style.setProperty('position', 'relative', 'important');
+      for (const side of ['top', 'right', 'bottom', 'left']) element.style.setProperty(side, 'auto', 'important');
+    } else if (element.getBoundingClientRect().top >= innerHeight / 2) {
+      // The separate translate property leaves the page's own transform alone.
+      const x = translate === 'none' ? '0px' : translate.split(' ')[0];
+      element.style.setProperty('translate', `${x} ${height - root.clientHeight}px`, 'important');
+    }
+  }
+  return true;
+}

@@ -1,11 +1,13 @@
 import type { Part, Shot } from '../types';
 import type { CaptureApi, Tab } from './api';
 import { measurePage, scrollPage } from './page';
+import { loadLazyContent } from './preload';
 import { nextPaint } from './visible';
 import { hideRepeats, preparePage, restorePage } from './page-state';
 
 /** Chrome allows two captures a second. */
 const BETWEEN_CAPTURES = 550;
+export const LOAD_CAP = 8000;
 
 export type Options = { isCancelled?: () => boolean; onPart?: (done: number, total: number) => void };
 
@@ -25,6 +27,8 @@ export async function captureFullPage(api: CaptureApi, tab: Tab, options: Option
 }
 
 async function stitch(api: CaptureApi, tab: Tab, { isCancelled }: Options): Promise<Shot> {
+  await api.run(tab.id, loadLazyContent, [LOAD_CAP]);
+  // Measured afterwards: the page may have grown.
   const size = await api.run(tab.id, measurePage, []);
   const count = Math.max(1, Math.ceil(size.height / size.viewportHeight));
   const parts: Part[] = [];

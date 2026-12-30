@@ -18,7 +18,6 @@ export function stamp(ms: number) {
 /** A name without the extension that is legal on Windows, macOS and Linux. */
 export function safeName(name: string): string {
   const clean = name
-    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '-')
     .slice(0, 180)
     .replace(/^[\s.-]+|[\s.-]+$/g, '');

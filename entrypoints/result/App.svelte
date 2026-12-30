@@ -10,6 +10,7 @@
   import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
   import { keep } from '../../lib/store/keep';
+  import { historyItem, type HistoryItem } from '../../lib/store/history';
   import Editor from './Editor.svelte';
   import Toolbar from './Toolbar.svelte';
   import ToolOptions from './ToolOptions.svelte';
@@ -24,7 +25,10 @@
   import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
 
-  const id = new URLSearchParams(location.search).get('id') ?? '';
+  const query = new URLSearchParams(location.search);
+  const id = query.get('id') ?? '';
+  /** Set when a screenshot is reopened from history. */
+  const savedId = query.get('saved');
   let canvas = $state() as HTMLCanvasElement;
   let ready = $state(false);
   let gone = $state(false);
@@ -189,8 +193,22 @@
     await remember(final!, 'png');
   }
 
+  const fromHistory = (item: HistoryItem): CaptureRecord => ({
+    id: item.id,
+    mode: item.mode,
+    time: item.time,
+    title: item.title,
+    url: item.url,
+    parts: [{ blob: item.image, x: 0, y: 0 }],
+    width: item.width,
+    height: item.height,
+    dpr: item.dpr,
+    cut: false,
+  });
+
   onMount(async () => {
-    const record = await getCapture(id);
+    const saved = savedId ? await historyItem(savedId) : undefined;
+    const record = saved ? fromHistory(saved) : await getCapture(id);
     if (!record) {
       gone = true;
       return;
@@ -201,9 +219,11 @@
     dpr = record.dpr;
     const about = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
     shot = record;
-    info = settings.bar ? about : null;
+    // A saved image already has its bar.
+    info = settings.bar && !saved ? about : null;
     style = { position: settings.position, colour: settings.barColour };
     await draw(null);
+    if (saved) address = saved.address;
     // Shrunk to fit the window to begin with; never enlarged.
     zoom = Math.min(1, (window.innerWidth - 40) / width);
     label = settings.bar ? `Screenshot of ${about.title}, ${about.url}, ${about.time}` : `Screenshot of ${about.title}`;

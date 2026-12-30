@@ -20,7 +20,7 @@
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose, type BarStyle, type Composed } from '../../lib/compose/draw';
   import type { BarInfo } from '../../lib/compose/layout';
-  import { cropShot, snapCrop } from '../../lib/editor/crop';
+  import { cropShot, shiftAddress, snapCrop } from '../../lib/editor/crop';
   import type { CaptureRecord } from '../../lib/types';
   import { getSettings, type Settings } from '../../lib/settings';
   import { formatTime } from '../../lib/compose/layout';
@@ -128,7 +128,7 @@
     canvas.height = next.height;
     canvas.getContext('2d')!.drawImage(next, 0, 0);
     page = composed;
-    address = composed.address;
+    address = savedItem ? shiftAddress(savedItem.address, crop) : composed.address;
     shown = crop;
     width = canvas.width / dpr;
     height = canvas.height / dpr;
@@ -240,7 +240,6 @@
     info = settings.bar && !saved ? about : null;
     style = { position: settings.position, colour: settings.barColour };
     await draw(null);
-    if (saved) address = saved.address;
     // Shrunk to fit the window to begin with; never enlarged.
     zoom = Math.min(1, (window.innerWidth - 40) / width);
     label = settings.bar ? `Screenshot of ${about.title}, ${about.url}, ${about.time}` : `Screenshot of ${about.title}`;

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { copied, drag } from './editor';
 import { expect, openPage, test } from './fixtures';
@@ -140,4 +141,35 @@ test('history keep: an older item, with no record of its bar, is scrubbed by any
   await drag(saved, [20, barHeight + 20], [90, barHeight + 90]);
   await copied(saved);
   await expect.poll(async () => (await stored(saved))[0]!.url).toBe('http://localhost:4321');
+});
+
+test('history reopen: the PDF keeps its link through a crop and its undo', async ({ context, worker, extensionId }) => {
+  const { saved, barHeight } = await reopened(context, worker, extensionId);
+  const pdf = async () => {
+    const panel = saved.getByRole('button', { name: 'Download', exact: true });
+    if ((await panel.getAttribute('aria-expanded')) === 'true') await panel.click();
+    await panel.click();
+    await saved.getByRole('button', { name: 'PDF', exact: true }).click();
+    const file = saved.waitForEvent('download');
+    await saved.getByRole('button', { name: 'Download PDF' }).click();
+    const path = await (await file).path();
+    await panel.click();
+    return readFileSync(path).toString('latin1');
+  };
+  const link = '/URI (http://localhost:4321/basic.html)';
+  expect(await pdf()).toContain(link);
+
+  const height = () => saved.getByTestId('capture').evaluate((c: HTMLCanvasElement) => c.height);
+  const full = await height();
+  await saved.getByRole('button', { name: 'Crop' }).click();
+  for (let i = 0; i < 3; i++) await saved.getByRole('button', { name: 'Zoom out' }).click();
+  // Below the bar, which is cut away.
+  await drag(saved, [1, 1], [1, barHeight + 20]);
+  await saved.getByRole('button', { name: 'Apply crop' }).click();
+  await expect.poll(height).toBeLessThan(full);
+  expect(await pdf()).not.toContain('/URI');
+
+  await saved.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(height).toBe(full);
+  expect(await pdf()).toContain(link);
 });

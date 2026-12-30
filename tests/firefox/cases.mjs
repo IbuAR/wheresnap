@@ -123,3 +123,34 @@ cases.push(
     { dpr: 2 },
   ],
 );
+
+cases.push([
+  'a hidden area is absent from the copied image',
+  async ({ driver, assert, capture, button, css, PAGES }) => {
+    await driver.get(`${PAGES}/secret.html`);
+    await capture(driver, 'Visible area');
+    await (await button(driver, 'Hide')).click();
+    const canvas = await css(driver, '[data-testid="capture"]');
+    const box = await driver.executeScript(
+      'const c = arguments[0]; const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, scale: r.width / +c.dataset.cssWidth, top: +c.dataset.pageTop / (c.width / +c.dataset.cssWidth) };',
+      canvas,
+    );
+    const at = (x, y) => ({ x: Math.round(box.x + x * box.scale), y: Math.round(box.y + (box.top + y) * box.scale) });
+    await driver.actions().move(at(90, 90)).press().move({ ...at(320, 150), duration: 100 }).release().perform();
+    await driver.executeScript(
+      "navigator.clipboard.write = async (items) => { window.copied = await items[0].getType('image/png'); };",
+    );
+    await (await button(driver, 'Copy')).click();
+    await driver.wait(() => driver.executeScript('return !!window.copied'), 10_000);
+    const colours = await driver.executeAsyncScript(
+      `const done = arguments[arguments.length - 1];
+       createImageBitmap(window.copied).then((b) => {
+         const c = new OffscreenCanvas(b.width, b.height).getContext('2d'); c.drawImage(b, 0, 0);
+         const shown = document.querySelector('[data-testid="capture"]'); const dpr = shown.width / +shown.dataset.cssWidth;
+         const d = c.getImageData(110 * dpr, +shown.dataset.pageTop + 110 * dpr, 180 * dpr, 20 * dpr).data;
+         done([...new Set(Array.from({ length: d.length / 4 }, (_, i) => d.slice(i * 4, i * 4 + 3).join()))]);
+       });`,
+    );
+    assert.deepEqual(colours, ['20,24,27']);
+  },
+]);

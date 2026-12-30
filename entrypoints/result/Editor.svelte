@@ -51,6 +51,8 @@
 
   /** A large image gets a coarser preview, so the browser doesn't run out of canvas memory. */
   const MOST_PIXELS = 16_000_000;
+  /** Room around the image, so handles on its edges are whole. */
+  const EDGE = 8;
   /** The eight handles, as fractions of the box. */
   const HANDLES = [0, 0.5, 1].flatMap((x) => [0, 0.5, 1].map((y) => ({ x, y }))).filter((h) => h.x !== 0.5 || h.y !== 0.5);
 
@@ -251,7 +253,8 @@
 
   $effect(() => {
     if (!mounted) return;
-    stage.size({ width: size.width * zoom, height: size.height * zoom });
+    stage.size({ width: size.width * zoom + EDGE * 2, height: size.height * zoom + EDGE * 2 });
+    stage.position({ x: EDGE, y: EDGE });
     stage.scale({ x: zoom, y: zoom });
     const pixels = size.width * size.height * zoom * zoom;
     layer.getCanvas().setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, pixels))));
@@ -291,7 +294,9 @@
 <style>
   .stage {
     position: absolute;
-    inset: 0;
+    /* The same as EDGE. */
+    top: -8px;
+    left: -8px;
     cursor: crosshair;
     touch-action: none;
   }

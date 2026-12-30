@@ -3,17 +3,27 @@
   import Message from '../../lib/ui/Message.svelte';
   import { downloadBlob } from '../../lib/export/download';
   import { toBlob } from '../../lib/export/encode';
-  import { safeName } from '../../lib/export/filename';
+  import { EXTENSIONS, safeName } from '../../lib/export/filename';
+  import Choice from '../../lib/ui/Choice.svelte';
+  import type { Settings } from '../../lib/settings';
 
-  let { canvas, name = $bindable() }: { canvas: HTMLCanvasElement; name: string } = $props();
+  type Props = { canvas: HTMLCanvasElement; name: string; type: Settings['fileType'] };
+  let { canvas, name = $bindable(), type = $bindable() }: Props = $props();
+  const TYPES = [
+    { value: 'png', label: 'PNG' },
+    { value: 'jpeg', label: 'JPEG' },
+  ] as const;
+  const label = $derived(type.toUpperCase());
   let saved = $state('');
   let failed = $state(false);
+
+  const exportFile = () => (type === 'jpeg' ? toBlob(canvas, 'image/jpeg', 0.92) : toBlob(canvas));
 
   async function download() {
     failed = false;
     try {
-      const filename = `${safeName(name)}.png`;
-      await downloadBlob(await toBlob(canvas), filename);
+      const filename = `${safeName(name)}.${EXTENSIONS[type]}`;
+      await downloadBlob(await exportFile(), filename);
       saved = filename;
     } catch {
       failed = true;
@@ -26,9 +36,11 @@
     <Message kind="success">Downloaded {saved}</Message>
   {:else}
     {#if failed}<Message kind="error">The file couldn’t be saved. Try again.</Message>{/if}
+    <span class="label">File type</span>
+    <Choice label="File type" value={type} options={TYPES} onchange={(t) => (type = t)} wide />
     <label class="label" for="file-name">File name</label>
     <input id="file-name" type="text" bind:value={name} spellcheck="false" />
-    <Button icon="download" wide onclick={download}>Download PNG</Button>
+    <Button icon="download" wide onclick={download}>Download {label}</Button>
   {/if}
 </div>
 

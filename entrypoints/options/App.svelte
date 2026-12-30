@@ -59,6 +59,14 @@
       </div>
     </section>
 
+    <section aria-labelledby="files">
+      <h2 class="heading" id="files">Files</h2>
+      <div class="row">
+        <span class="label">File type</span>
+        <Choice label="File type" value={settings.fileType} options={[{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }]} onchange={(fileType) => set({ fileType })} />
+      </div>
+    </section>
+
     <section aria-labelledby="shortcuts">
       <h2 class="heading" id="shortcuts">Shortcuts</h2>
       {#each shortcuts as s (s.name)}

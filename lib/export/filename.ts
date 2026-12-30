@@ -1,5 +1,7 @@
 const two = (n: number) => String(n).padStart(2, '0');
 
+export const EXTENSIONS = { png: 'png', jpeg: 'jpg', pdf: 'pdf' } as const;
+
 export const domainOf = (url: string) => (URL.canParse(url) && new URL(url).hostname) || 'page';
 
 /** Local date and time, in a form every file system accepts. */

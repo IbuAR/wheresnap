@@ -8,7 +8,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose } from '../../lib/compose/draw';
-  import { getSettings } from '../../lib/settings';
+  import { getSettings, type Settings } from '../../lib/settings';
   import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
 
@@ -24,6 +24,7 @@
 
   let panel = $state(false);
   let name = $state('');
+  let type = $state<Settings['fileType']>('png');
 
   async function copy() {
     notice = null;
@@ -42,6 +43,7 @@
       return;
     }
     const settings = await getSettings();
+    type = settings.fileType === 'pdf' ? 'png' : settings.fileType;
     const info = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
     page = await compose(record, settings.bar ? info : null, canvas, { position: settings.position, colour: settings.barColour });
     width = canvas.width / record.dpr;
@@ -63,7 +65,7 @@
 </header>
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (panel = false)} />
 {#if panel}
-  <DownloadPanel {canvas} bind:name />
+  <DownloadPanel {canvas} bind:name bind:type />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}

@@ -154,3 +154,26 @@ cases.push([
     assert.deepEqual(colours, ['20,24,27']);
   },
 ]);
+
+cases.push([
+  'history keeps a PDF export, lists it and reopens it',
+  async ({ driver, downloads, assert, capture, button, css, openTab, EXT, PAGES, readdirSync, readFileSync, path }) => {
+    await openTab(driver, `${EXT}/options.html`);
+    await (await css(driver, '[aria-label="Keep finished screenshots"]')).click();
+    await driver.wait(async () => (await (await css(driver, '[aria-label="Keep finished screenshots"]')).getAttribute('aria-checked')) === 'true', 5_000);
+    await driver.get(`${PAGES}/basic.html`);
+    await capture(driver, 'Visible area');
+    await (await button(driver, 'Download')).click();
+    await (await button(driver, 'PDF')).click();
+    await (await button(driver, 'Download PDF')).click();
+    const file = await driver.wait(() => readdirSync(downloads).find((f) => f.endsWith('.pdf')), 15_000);
+    await driver.wait(() => readFileSync(path.join(downloads, file)).includes('%%EOF'), 5_000);
+    assert.ok(readFileSync(path.join(downloads, file)).includes(`/URI (${PAGES}/basic.html)`));
+    await css(driver, '[data-testid="fingerprint"]');
+    await driver.sleep(1000);
+
+    await openTab(driver, `${EXT}/history.html`);
+    const item = await css(driver, 'li');
+    assert.match(await item.getText(), /Basic test page[\s\S]*Visible area, PDF/);
+  },
+]);

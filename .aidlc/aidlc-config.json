@@ -1,0 +1,10 @@
+{
+  "commands": {
+    "build": "pnpm build && pnpm build:firefox",
+    "test": "pnpm test && pnpm test:e2e",
+    "testFocused": "pnpm vitest run",
+    "lint": "pnpm lint",
+    "typecheck": "pnpm typecheck",
+    "run": "node scripts/serve.mjs"
+  }
+}

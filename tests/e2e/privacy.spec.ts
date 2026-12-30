@@ -35,7 +35,7 @@ test('privacy: no request leaves the extension in capture, edit, export or histo
     await result.close();
   }
   const history = await context.newPage();
-  await history.goto(`chrome-extension://${extensionId}/history.html`);
+  await history.goto(`chrome-extension://${extensionId}/screenshots.html`);
   const opened = context.waitForEvent('page');
   await history.getByRole('button', { name: /^Open/ }).first().click();
   await expect((await opened).getByTestId('capture')).toHaveAttribute('data-ready', 'true');

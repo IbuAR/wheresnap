@@ -7,7 +7,7 @@
 <header>
   <Brand />
   <nav>
-    <a href="/history.html" aria-current={current === 'history' ? 'page' : undefined}>History</a>
+    <a href="/screenshots.html" aria-current={current === 'history' ? 'page' : undefined}>History</a>
     <a href="/options.html" aria-current={current === 'options' ? 'page' : undefined}>Options</a>
   </nav>
 </header>

@@ -14,6 +14,10 @@ describe('built manifests', () => {
     expect(m.optional_host_permissions).toBeUndefined();
   });
 
+  it.each([chrome, firefox])('replaces none of the browser’s own pages', (get) => {
+    expect(get().chrome_url_overrides).toBeUndefined();
+  });
+
   it('sets the minimum browser versions, add-on id and data collection', () => {
     expect(chrome().minimum_chrome_version).toBe('121');
     const gecko = firefox().browser_specific_settings.gecko;

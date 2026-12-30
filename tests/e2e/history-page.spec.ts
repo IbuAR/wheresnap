@@ -5,7 +5,7 @@ import { capture, savedCount } from './helpers';
 test('history browse: off, empty, list, search and reopen', async ({ context, worker, extensionId }) => {
   const base = `chrome-extension://${extensionId}`;
   const history = await context.newPage();
-  await history.goto(`${base}/history.html`);
+  await history.goto(`${base}/screenshots.html`);
   await expect(history.getByRole('heading', { name: 'History is off' })).toBeVisible();
   await history.getByRole('button', { name: 'Turn on history' }).click();
   await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
@@ -50,7 +50,7 @@ test('history browse: off, empty, list, search and reopen', async ({ context, wo
 
 test('history delete: one at once, all only after asking', async ({ context, worker, extensionId }) => {
   const history = await context.newPage();
-  await history.goto(`chrome-extension://${extensionId}/history.html`);
+  await history.goto(`chrome-extension://${extensionId}/screenshots.html`);
   await history.getByRole('button', { name: 'Turn on history' }).click();
   for (const [saved, name] of ['basic.html', 'long.html', 'secret.html'].entries()) {
     const page = await openPage(context, name);
@@ -82,7 +82,7 @@ test('history delete: one at once, all only after asking', async ({ context, wor
 
 test('history delete: asking about a single screenshot reads naturally', async ({ context, worker, extensionId }) => {
   const history = await context.newPage();
-  await history.goto(`chrome-extension://${extensionId}/history.html`);
+  await history.goto(`chrome-extension://${extensionId}/screenshots.html`);
   await history.getByRole('button', { name: 'Turn on history' }).click();
   const page = await openPage(context, 'basic.html');
   const result = await capture(context, worker, extensionId, page, 'visible');

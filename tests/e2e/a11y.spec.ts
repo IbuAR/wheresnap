@@ -50,7 +50,7 @@ test('a11y: popup, options and history', async ({ context, worker, extensionId }
   await expect(options.getByRole('switch', { name: 'Keep finished screenshots' })).toBeChecked();
 
   const history = await context.newPage();
-  await history.goto(`${base}/history.html`);
+  await history.goto(`${base}/screenshots.html`);
   await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
   expect(await problems(history)).toEqual([]);
   const result = await capture(context, worker, extensionId, page, 'visible');

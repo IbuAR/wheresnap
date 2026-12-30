@@ -172,7 +172,7 @@ cases.push([
     await css(driver, '[data-testid="fingerprint"]');
     await driver.sleep(1000);
 
-    await openTab(driver, `${EXT}/history.html`);
+    await openTab(driver, `${EXT}/screenshots.html`);
     const item = await css(driver, 'li');
     assert.match(await item.getText(), /Basic test page[\s\S]*Visible area, PDF/);
   },

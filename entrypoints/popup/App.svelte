@@ -73,7 +73,7 @@
   <header>
     <Brand />
     <span class="pages">
-      <button type="button" aria-label="History" onclick={() => browser.tabs.create({ url: browser.runtime.getURL('/history.html') })}><Icon name="history" /></button>
+      <button type="button" aria-label="History" onclick={() => browser.tabs.create({ url: browser.runtime.getURL('/screenshots.html') })}><Icon name="history" /></button>
       <button type="button" aria-label="Options" onclick={() => browser.runtime.openOptionsPage()}><Icon name="settings" /></button>
     </span>
   </header>

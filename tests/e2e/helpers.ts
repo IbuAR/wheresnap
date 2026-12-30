@@ -12,6 +12,8 @@ export async function capture(context: BrowserContext, worker: Worker, extension
 }
 
 export async function ready(result: Page): Promise<Page> {
+  // Chrome holds back image encoding in covered windows, and parallel tests cover each other.
+  await result.bringToFront();
   await expect(result.getByTestId('capture')).toHaveAttribute('data-ready', 'true', { timeout: 40_000 });
   return result;
 }

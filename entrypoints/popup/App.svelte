@@ -29,13 +29,15 @@
   let currentTab: number | undefined;
 
   async function load() {
+    // Read first: only a failure from before the popup opened counts as seen.
+    const jobAtOpen = getJob();
     const [tab] = target ? [await browser.tabs.get(Number(target))] : await browser.tabs.query({ active: true, currentWindow: true });
     blocked = isBlocked(tab?.url);
     if (blocked) failure = FAILURES.blocked;
     currentTab = tab?.id;
     settings = await getSettings();
     preview = { title: tab?.title ?? '', address: (settings.hideQuery ? stripQuery(tab?.url ?? '') : (tab?.url ?? '')).replace(/^https?:\/\//, ''), time: formatTime(Date.now(), settings.time) };
-    await show(await getJob(), true);
+    await show(await jobAtOpen, true);
   }
   async function show(job: Job | undefined, opening = false) {
     if (job && job.tabId !== currentTab) return;

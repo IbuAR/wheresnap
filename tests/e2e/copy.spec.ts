@@ -12,9 +12,12 @@ test('copy: puts the image with the bar on the clipboard and says so', async ({ 
       return write(items);
     };
   });
-  await result.bringToFront(); // the clipboard is only writable from the focused window
-  await result.getByRole('button', { name: 'Copy', exact: true }).click();
-  await expect(result.getByRole('status')).toHaveText('Copied. Paste it into your bug report or message.');
+  // The clipboard is only writable from the focused window, which another test's window can take.
+  await expect(async () => {
+    await result.bringToFront();
+    await result.getByRole('button', { name: 'Copy', exact: true }).click();
+    await expect(result.getByRole('status')).toHaveText('Copied. Paste it into your bug report or message.', { timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   const copied = await result.evaluate(async () => {
     const [item] = (window as unknown as { written: ClipboardItem[] }).written;
     const bitmap = await createImageBitmap(await item!.getType('image/png'));

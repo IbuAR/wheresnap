@@ -6,7 +6,7 @@
   import { fileName } from '../../lib/export/filename';
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import { flatten } from '../../lib/editor/render';
+  import { clipped, flatten } from '../../lib/editor/render';
   import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
   import Editor from './Editor.svelte';
@@ -38,7 +38,7 @@
   let dpr = $state(1);
   let history = $state.raw(newHistory());
   let tool = $state<Tool>('select');
-  let toolSettings = $state<ToolSettings>({ colours: { arrow: 'red', text: 'red', highlight: 'yellow' }, thickness: 4, fontSize: 14 });
+  let toolSettings = $state<ToolSettings>({ colours: { arrow: 'red', text: 'red', highlight: 'yellow' }, thickness: 4, fontSize: 14, cover: 'solid' });
   let zoom = $state(1);
   let selectedId = $state<string | null>(null);
   const selected = $derived(history.present.marks.find((m) => m.id === selectedId));
@@ -54,6 +54,19 @@
   const origin = $derived({ x: page.pageLeft / dpr - (shown?.x ?? 0), y: page.pageTop / dpr - (shown?.y ?? 0) });
   const size = $derived({ width, height });
   const image = () => flatten(canvas, history.present.marks, origin, dpr, shown);
+  /** The PDF writes the address as text too, so a cover over the bar's address must remove that. */
+  const exportAddress = $derived.by(() => {
+    if (!address) return undefined;
+    const { x, y, width, height } = address.field;
+    const covered = history.present.marks.some((m) => {
+      if (m.type !== 'hide') return false;
+      const box = clipped(m, shown);
+      const left = origin.x + box.x;
+      const top = origin.y + box.y;
+      return left < x + width && left + box.width > x && top < y + height && top + box.height > y;
+    });
+    return covered ? undefined : address;
+  });
 
   let latest = 0;
   /** Draws the bar and the page, or the cropped part of it, at full resolution. */
@@ -102,13 +115,15 @@
   }
   const remove = () => selected && apply(removeMark(history.present, selected.id));
 
-  function setOptions({ colour, thickness, fontSize }: { colour?: Colour; thickness?: number; fontSize?: number }) {
-    if (colour && tool !== 'select' && tool !== 'crop') toolSettings.colours[tool] = colour;
+  function setOptions({ colour, thickness, fontSize, cover }: { colour?: Colour; thickness?: number; fontSize?: number; cover?: 'solid' | 'pixels' }) {
+    if (colour && tool !== 'select' && tool !== 'crop' && tool !== 'hide') toolSettings.colours[tool] = colour;
     if (thickness) toolSettings.thickness = thickness;
     if (fontSize) toolSettings.fontSize = fontSize;
+    if (cover) toolSettings.cover = cover;
     // The chosen mark follows its options.
     if (!selected || (tool !== 'select' && tool !== selected.type)) return;
-    let changed: Mark = colour ? { ...selected, colour } : selected;
+    let changed: Mark = colour && 'colour' in selected ? { ...selected, colour } : selected;
+    if (cover && changed.type === 'hide') changed = { ...changed, style: cover };
     if (thickness && changed.type === 'arrow') changed = { ...changed, width: thickness };
     if (fontSize && changed.type === 'text') changed = { ...changed, fontSize, ...textBox(changed.text, fontSize) };
     apply(replaceMark(history.present, changed));
@@ -188,7 +203,7 @@
 </header>
 <svelte:window {onkeydown} />
 {#if panel}
-  <DownloadPanel {image} bind:name bind:type bind:pages {address} {dpr} />
+  <DownloadPanel {image} bind:name bind:type bind:pages address={exportAddress} {dpr} />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}
@@ -231,6 +246,8 @@
         {origin}
         {zoom}
         clip={shown}
+        base={canvas}
+        {dpr}
         crop={tool === 'crop' ? cropDraft : null}
         bounds={{ x: 0, y: 0, width: shot!.width, height: shot!.height }}
         oncrop={(rect) => (cropDraft = rect)}

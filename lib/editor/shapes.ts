@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import { COLORS } from '../compose/colors';
-import type { Colour, Mark } from './model';
+import type { Colour, Hide, Mark } from './model';
 
 export const inkOf = (colour: Colour) => COLORS[`mark-${colour}`];
 
@@ -17,7 +17,7 @@ export function textBox(text: string, fontSize: number) {
 }
 
 /** The one way a mark is drawn, on screen and in the export. Positions are in page coordinates. */
-export function shapeFor(mark: Mark): Konva.Group {
+export function shapeFor(mark: Exclude<Mark, Hide>): Konva.Group {
   const group = new Konva.Group({ id: mark.id, name: 'mark' });
   if (mark.type === 'text') {
     const { x, y, width, height, fontSize } = mark;

@@ -19,6 +19,7 @@
     { id: 'arrow', label: 'Arrow', icon: 'arrow' },
     { id: 'text', label: 'Text', icon: 'text' },
     { id: 'highlight', label: 'Highlight', icon: 'highlight' },
+    { id: 'hide', label: 'Hide', icon: 'hide' },
   ];
 </script>
 

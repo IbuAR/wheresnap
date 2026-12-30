@@ -10,7 +10,8 @@ export type Arrow = { id: string; type: 'arrow'; from: Point; to: Point; colour:
 /** x, y, width and height are the coloured box behind the words. */
 export type Text = { id: string; type: 'text'; text: string; colour: Colour; fontSize: number } & Rect;
 export type Highlight = { id: string; type: 'highlight'; colour: Colour } & Rect;
-export type Mark = Arrow | Text | Highlight;
+export type Hide = { id: string; type: 'hide'; style: 'solid' | 'pixels' } & Rect;
+export type Mark = Arrow | Text | Highlight | Hide;
 
 export type Doc = { marks: Mark[]; crop: Rect | null };
 export type History = { past: Doc[]; present: Doc; future: Doc[] };

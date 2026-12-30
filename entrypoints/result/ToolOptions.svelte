@@ -5,7 +5,7 @@
   import type { Colour, Mark } from '../../lib/editor/model';
   import type { Settings, Tool } from './tools';
 
-  type Patch = { colour?: Colour; thickness?: number; fontSize?: number };
+  type Patch = { colour?: Colour; thickness?: number; fontSize?: number; cover?: Settings['cover'] };
   type Props = {
     tool: Tool;
     settings: Settings;
@@ -17,10 +17,18 @@
   };
   let { tool, settings, selected, onchange, ondelete, oncancel, onapply }: Props = $props();
 
-  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text', highlight: 'Highlight' };
+  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text', highlight: 'Highlight', hide: 'Cover' };
   /** With the select tool the options belong to the chosen mark; otherwise to the tool. */
   const about = $derived(tool === 'select' ? selected?.type : tool);
-  const colour = $derived(tool === 'select' ? selected?.colour : tool === 'crop' ? undefined : settings.colours[tool]);
+  const colour = $derived(
+    tool === 'select' ? (selected && 'colour' in selected ? selected.colour : undefined) : tool === 'crop' || tool === 'hide' ? undefined : settings.colours[tool],
+  );
+  const covering = $derived(tool === 'hide' || (tool === 'select' && selected?.type === 'hide'));
+  const cover = $derived(tool === 'select' && selected?.type === 'hide' ? selected.style : settings.cover);
+  const COVERS = [
+    { value: 'solid', label: 'Solid box' },
+    { value: 'pixels', label: 'Pixels' },
+  ] as const;
 
   const COLOURS: Colour[] = ['red', 'blue', 'green', 'yellow', 'black'];
   const THICKNESS = [
@@ -43,10 +51,19 @@
   </div>
 {:else if about}
   <div class="options" role="group" aria-label="Tool options">
-    <span class="small muted">{tool === 'select' ? `${NAMES[selected!.type]} selected` : 'Colour'}</span>
-    {#each COLOURS as c (c)}
-      <button type="button" class="swatch" aria-label={c} aria-pressed={colour === c} style:--swatch="var(--mark-{c})" onclick={() => onchange({ colour: c })}></button>
-    {/each}
+    {#if tool === 'select'}
+      <span class="small muted">{NAMES[selected!.type]} selected</span>
+    {:else}
+      <span class="small muted">{covering ? 'Cover with' : 'Colour'}</span>
+    {/if}
+    {#if covering}
+      <Choice label="Cover with" value={cover} options={COVERS} onchange={(c) => onchange({ cover: c })} />
+      <span class="small muted">Hidden content can’t be recovered from the exported file.</span>
+    {:else}
+      {#each COLOURS as c (c)}
+        <button type="button" class="swatch" aria-label={c} aria-pressed={colour === c} style:--swatch="var(--mark-{c})" onclick={() => onchange({ colour: c })}></button>
+      {/each}
+    {/if}
     {#if tool === 'arrow'}
       <span class="small muted">Thickness</span>
       <Choice label="Thickness" value={String(settings.thickness)} options={THICKNESS} onchange={(v) => onchange({ thickness: Number(v) })} />

@@ -69,3 +69,18 @@ test('pdf: one page with the address as selectable text and a link', async ({ co
   expect(pdf).toContain('/URI (http://localhost:4321/basic.html)');
   expect(pdf.match(/\/MediaBox/g)).toHaveLength(1);
 });
+
+test('a4: the image is spread over A4 pages', async ({ context, worker, extensionId }) => {
+  const page = await openPage(context, 'markers.html?n=12');
+  const result = await capture(context, worker, extensionId, page, 'full');
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await result.getByRole('button', { name: 'PDF', exact: true }).click();
+  await result.getByRole('button', { name: 'Split into A4' }).click();
+  const [width, height] = await result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
+  await result.getByRole('button', { name: 'Download PDF' }).click();
+  await expect(result.getByRole('status')).toContainText('.pdf');
+  const pdf = readFileSync((await downloaded(worker)).filename).toString('latin1');
+  const boxes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => `${Math.round(Number(m[1]))}x${Math.round(Number(m[2]))}`);
+  expect(boxes).toHaveLength(Math.ceil(height! / Math.floor((width! * 841.89) / 595.28)));
+  expect(new Set(boxes)).toEqual(new Set(['595x842']));
+});

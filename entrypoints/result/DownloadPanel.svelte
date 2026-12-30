@@ -23,6 +23,10 @@
     { value: 'jpeg', label: 'JPEG' },
     { value: 'pdf', label: 'PDF' },
   ] as const;
+  const PAGES = [
+    { value: 'long', label: 'One long page' },
+    { value: 'a4', label: 'Split into A4' },
+  ] as const;
   const label = $derived(type.toUpperCase());
   let saved = $state('');
   let failed = $state(false);
@@ -31,9 +35,28 @@
 
   async function exportPdf(): Promise<Blob> {
     // Loaded only when a PDF is wanted.
-    const { makePdf } = await import('../../lib/export/pdf');
+    const { a4Slices, makePdf } = await import('../../lib/export/pdf');
     const size = { width: canvas.width / dpr, height: canvas.height / dpr };
-    const file = await makePdf([{ jpeg: await jpegOf(canvas), ...size }], address);
+    let file: ArrayBuffer;
+    if (pages === 'long') {
+      file = await makePdf([{ jpeg: await jpegOf(canvas), ...size }], address);
+    } else {
+      // Cut in image pixels, so no row is lost or repeated between pages.
+      const slices = a4Slices(canvas.width, canvas.height);
+      const parts = [];
+      for (const slice of slices) {
+        const part = document.createElement('canvas');
+        part.width = canvas.width;
+        part.height = slice.height;
+        part.getContext('2d')!.drawImage(canvas, 0, -slice.y);
+        parts.push({ jpeg: await jpegOf(part), width: size.width, height: slice.height / dpr });
+      }
+      // The address goes on the page holding the bar.
+      const at = address ? slices.findLastIndex((s) => s.y <= address.field.y * dpr) : 0;
+      const top = slices[at]!.y / dpr;
+      const moved = address && { ...address, field: { ...address.field, y: address.field.y - top }, lines: address.lines.map((l) => ({ ...l, y: l.y - top })) };
+      file = await makePdf(parts, moved, { a4: true, addressPage: at });
+    }
     return new Blob([file], { type: 'application/pdf' });
   }
 
@@ -61,6 +84,10 @@
     {#if failed}<Message kind="error">The file couldn’t be saved. Try again.</Message>{/if}
     <span class="label">File type</span>
     <Choice label="File type" value={type} options={TYPES} onchange={(t) => (type = t)} wide />
+    {#if type === 'pdf'}
+      <span class="label">Pages</span>
+      <Choice label="Pages" value={pages} options={PAGES} onchange={(p) => (pages = p)} wide />
+    {/if}
     <label class="label" for="file-name">File name</label>
     <input id="file-name" type="text" bind:value={name} spellcheck="false" />
     <Button icon="download" wide onclick={download}>Download {label}</Button>

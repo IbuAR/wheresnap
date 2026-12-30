@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Marker test page</title>
+<style>html,body{margin:0}
+.band{height:200px;box-sizing:border-box;font:700 40px/200px sans-serif;text-align:center;color:#fff}</style></head>
+<body><script>
+  // Band i has a colour that encodes i, so a test can read the order back from pixels.
+  const n = Number(new URLSearchParams(location.search).get('n') ?? 35);
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div');
+    d.className = 'band';
+    d.style.background = `rgb(${20 + (i % 16) * 14}, ${20 + Math.floor(i / 16) * 16}, 160)`;
+    d.textContent = `Marker ${i}`;
+    document.body.append(d);
+  }
+</script></body></html>

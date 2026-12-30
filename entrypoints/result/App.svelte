@@ -9,6 +9,7 @@
   import { clipped, flatten } from '../../lib/editor/render';
   import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
+  import { keep } from '../../lib/store/keep';
   import Editor from './Editor.svelte';
   import Toolbar from './Toolbar.svelte';
   import ToolOptions from './ToolOptions.svelte';
@@ -54,19 +55,46 @@
   const origin = $derived({ x: page.pageLeft / dpr - (shown?.x ?? 0), y: page.pageTop / dpr - (shown?.y ?? 0) });
   const size = $derived({ width, height });
   const image = () => flatten(canvas, history.present.marks, origin, dpr, shown);
+  /** Whether any cover reaches the bar, which shows the title and address. */
+  const barCovered = $derived.by(() => {
+    if (!info) return false;
+    const bar = { x: 0, y: page.pageTop ? 0 : page.pageHeight / dpr, width, height: height - page.pageHeight / dpr };
+    return history.present.marks.some((m) => m.type === 'hide' && overlaps(clipped(m, shown), bar));
+  });
+
+  function overlaps(mark: Rect, area: Rect) {
+    const x = origin.x + mark.x;
+    const y = origin.y + mark.y;
+    return x < area.x + area.width && x + mark.width > area.x && y < area.y + area.height && y + mark.height > area.y;
+  }
+
+  /** Puts the finished image in history, if the user keeps one. */
+  async function remember(final: HTMLCanvasElement, type: Settings['fileType']) {
+    const { id, mode, time, title, url } = shot!;
+    try {
+      await keep(final, {
+        id,
+        mode,
+        time,
+        type,
+        dpr,
+        title: barCovered ? '' : title,
+        url: barCovered ? new URL(url).origin : url,
+        address: exportAddress,
+      });
+    } catch (error) {
+      console.warn('Not saved to history', error);
+      notice = { kind: 'error', text: 'The screenshot couldn’t be saved to history.' };
+    }
+  }
+
   /** The PDF writes the address as text too, so a cover over the bar's address must remove that. */
   const exportAddress = $derived.by(() => {
     if (!address) return undefined;
-    const { x, y, width, height } = address.field;
-    const covered = history.present.marks.some((m) => {
-      if (m.type !== 'hide') return false;
-      const box = clipped(m, shown);
-      const left = origin.x + box.x;
-      const top = origin.y + box.y;
-      return left < x + width && left + box.width > x && top < y + height && top + box.height > y;
-    });
-    return covered ? undefined : address;
+    const field = address.field;
+    return history.present.marks.some((m) => m.type === 'hide' && overlaps(clipped(m, shown), field)) ? undefined : address;
   });
+
 
   let latest = 0;
   /** Draws the bar and the page, or the cropped part of it, at full resolution. */
@@ -150,12 +178,15 @@
 
   async function copy() {
     notice = null;
+    let final: HTMLCanvasElement | undefined;
     try {
-      await copyImage(image);
+      await copyImage(() => (final = image()));
       notice = { kind: 'success', text: 'Copied. Paste it into your bug report or message.' };
     } catch {
       notice = { kind: 'error', text: 'The image couldn’t be copied. Download it instead.' };
+      return;
     }
+    await remember(final!, 'png');
   }
 
   onMount(async () => {
@@ -203,7 +234,7 @@
 </header>
 <svelte:window {onkeydown} />
 {#if panel}
-  <DownloadPanel {image} bind:name bind:type bind:pages address={exportAddress} {dpr} />
+  <DownloadPanel {image} bind:name bind:type bind:pages address={exportAddress} {dpr} onsaved={(saved) => remember(image(), saved)} />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}

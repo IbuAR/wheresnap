@@ -1,0 +1,72 @@
+import type { Page } from '@playwright/test';
+import { copied, drag } from './editor';
+import { expect, openPage, test } from './fixtures';
+import { capture } from './helpers';
+
+/** What history holds, read straight from the database. */
+const stored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ title: string; url: string; type: string; hidden: number[] }[]>((resolve, reject) => {
+        const open = indexedDB.open('wheresnap');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const all = open.result.transaction('history').objectStore('history').getAll();
+          all.onsuccess = async () =>
+            resolve(
+              await Promise.all(
+                all.result.map(async (item) => {
+                  const bitmap = await createImageBitmap(item.image);
+                  const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+                  ctx.drawImage(bitmap, 0, 0);
+                  const shown = document.querySelector<HTMLCanvasElement>('[data-testid="capture"]')!;
+                  const hidden = [...ctx.getImageData(50, Number(shown.dataset.pageTop) + 50, 1, 1).data].slice(0, 3);
+                  return { title: item.title, url: item.url, type: item.type, hidden };
+                }),
+              ),
+            );
+        };
+      }),
+  );
+
+async function turnOnHistory(context: import('@playwright/test').BrowserContext, extensionId: string) {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.getByRole('switch', { name: 'Hide the query in addresses' }).click();
+  await options.getByRole('switch', { name: 'Keep finished screenshots' }).click();
+  await expect(options.getByRole('switch', { name: 'Keep finished screenshots' })).toBeChecked();
+  await options.close();
+}
+
+test('history keep: nothing while off', async ({ context, worker, extensionId }) => {
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await copied(result);
+  expect(await stored(result)).toEqual([]);
+});
+
+test('history keep: only the final image, without the query or what was hidden', async ({ context, worker, extensionId }) => {
+  await turnOnHistory(context, extensionId);
+  const page = await openPage(context, 'basic.html?token=abc123#part');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await result.getByRole('button', { name: 'Hide' }).click();
+  await drag(result, [20, 20], [90, 90]);
+  expect(await stored(result)).toEqual([]);
+
+  await copied(result);
+  await expect.poll(async () => (await stored(result)).length).toBe(1);
+  expect(await stored(result)).toEqual([{ title: 'Basic test page', url: 'http://localhost:4321/basic.html', type: 'png', hidden: [20, 24, 27] }]);
+
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await result.getByRole('button', { name: 'JPEG', exact: true }).click();
+  await result.getByRole('button', { name: 'Download JPEG' }).click();
+  await expect.poll(async () => (await stored(result))[0]!.type).toBe('jpeg');
+  expect((await stored(result)).length).toBe(1);
+
+  // A cover over the bar takes the title and address out of what is stored too.
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await drag(result, [20, -40], [320, -15]);
+  await copied(result);
+  await expect.poll(async () => (await stored(result))[0]!.url).toBe('http://localhost:4321');
+  expect((await stored(result))[0]!.title).toBe('');
+});

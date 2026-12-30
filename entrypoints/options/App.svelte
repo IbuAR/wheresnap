@@ -73,6 +73,17 @@
       <FileName {settings} onchange={(fileName) => set({ fileName })} />
     </section>
 
+    <section aria-labelledby="history">
+      <h2 class="heading" id="history">History</h2>
+      <div class="row">
+        <span>
+          <span class="label">Keep finished screenshots</span><br />
+          <span class="small muted">Stored only on this device, up to 500 MB. Anything you hid stays hidden.</span>
+        </span>
+        <Toggle label="Keep finished screenshots" checked={settings.history} onchange={(history) => set({ history })} />
+      </div>
+    </section>
+
     <section aria-labelledby="shortcuts">
       <h2 class="heading" id="shortcuts">Shortcuts</h2>
       {#each shortcuts as s (s.name)}

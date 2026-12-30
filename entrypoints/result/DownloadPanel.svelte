@@ -18,8 +18,9 @@
     address?: PdfAddress;
     /** Image pixels per CSS pixel. */
     dpr: number;
+    onsaved: (type: Settings['fileType']) => void;
   };
-  let { image, name = $bindable(), type = $bindable(), pages = $bindable(), address, dpr }: Props = $props();
+  let { image, name = $bindable(), type = $bindable(), pages = $bindable(), address, dpr, onsaved }: Props = $props();
   const TYPES = [
     { value: 'png', label: 'PNG' },
     { value: 'jpeg', label: 'JPEG' },
@@ -83,6 +84,7 @@
       await downloadBlob(file, filename);
       fingerprint = await sha256(file);
       saved = filename;
+      onsaved(type);
     } catch {
       failed = true;
     }

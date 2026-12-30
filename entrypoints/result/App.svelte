@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
+  import { copyImage } from '../../lib/export/copy';
+  import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose } from '../../lib/compose/draw';
@@ -14,6 +16,18 @@
   let page = $state({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
   let width = $state(0);
   let label = $state('');
+
+  let notice = $state<{ kind: 'success' | 'error' | 'warning'; text: string } | null>(null);
+
+  async function copy() {
+    notice = null;
+    try {
+      await copyImage(canvas);
+      notice = { kind: 'success', text: 'Copied. Paste it into your bug report or message.' };
+    } catch {
+      notice = { kind: 'error', text: 'The image couldn’t be copied. Download it instead.' };
+    }
+  }
 
   onMount(async () => {
     const record = await getCapture(id);
@@ -31,12 +45,20 @@
 
 <header>
   <Brand />
+  <div class="actions">
+    {#if !gone}
+      <Button icon="copy" disabled={!ready} onclick={copy}>Copy</Button>
+    {/if}
+  </div>
 </header>
 <main class:centre={gone}>
   {#if gone}
     <h2 class="title">This capture is no longer available</h2>
     <p class="muted">Captures are deleted when you close their tab, unless history is on.<br />Take the screenshot again to continue.</p>
     <Button kind="secondary" onclick={() => browser.runtime.openOptionsPage()}>Open history options</Button>
+  {/if}
+  {#if notice}
+    <div class="notice" style:width="{width}px"><Message kind={notice.kind}>{notice.text}</Message></div>
   {/if}
   <div class="capture" hidden={gone}>
     <canvas
@@ -72,6 +94,13 @@
     align-items: center;
     gap: 20px;
     padding: 48px 20px 20px;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .notice {
+    max-width: 100%;
   }
   .centre {
     justify-content: center;

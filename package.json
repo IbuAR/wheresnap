@@ -48,7 +48,11 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "minimatch@>=7 <11.0.8": "^11.0.8",
+      "parse5@>=7 <8.1.1": "^8.1.1"
+    }
   },
   "dependencies": {
     "jspdf": "4.2.1",

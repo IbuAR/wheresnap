@@ -79,3 +79,16 @@ test('history delete: one at once, all only after asking', async ({ context, wor
   await history.reload();
   await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
 });
+
+test('history delete: asking about a single screenshot reads naturally', async ({ context, worker, extensionId }) => {
+  const history = await context.newPage();
+  await history.goto(`chrome-extension://${extensionId}/history.html`);
+  await history.getByRole('button', { name: 'Turn on history' }).click();
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await copied(result);
+  await expect.poll(() => savedCount(result)).toBe(1);
+  await history.reload();
+  await history.getByRole('button', { name: 'Clear all' }).click();
+  await expect(history.getByRole('dialog', { name: 'Delete this screenshot?' })).toBeVisible();
+});

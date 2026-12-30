@@ -15,7 +15,8 @@
 
   void getSettings().then((s) => (settings = s));
   void browser.commands.getAll().then((all) => {
-    shortcuts = all.filter((c) => c.name! in MODE_NAMES).map((c) => ({ name: MODE_NAMES[c.name!]!, keys: c.shortcut || 'Not set' }));
+    // The browser lists them by name; show them in the order of the popup.
+    shortcuts = Object.entries(MODE_NAMES).flatMap(([command, name]) => all.filter((c) => c.name === command).map((c) => ({ name, keys: c.shortcut || 'Not set' })));
   });
 
   const set = async (patch: Partial<Settings>) => (settings = await updateSettings(patch));

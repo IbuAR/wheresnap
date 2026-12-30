@@ -53,3 +53,8 @@ test('pattern: an unknown part is explained and not saved; a good one names the 
   await result.getByRole('button', { name: 'Download', exact: true }).click();
   await expect(result.getByLabel('File name')).toHaveValue('Basic test page');
 });
+
+test('shortcuts are listed in the design’s order', async ({ context, extensionId }) => {
+  const options = await openOptions(context, extensionId);
+  await expect(options.getByRole('region', { name: 'Shortcuts' }).locator('.row .label')).toHaveText(['Visible area', 'Selected area', 'Full page']);
+});

@@ -106,8 +106,8 @@
     {/if}
   {/if}
   <dialog bind:this={dialog} aria-labelledby="clear-title">
-    <h2 class="heading" id="clear-title">Delete all {items?.length === 1 ? '1 screenshot' : `${items?.length} screenshots`}?</h2>
-    <p class="muted">They are stored only on this device, so this can’t be undone.</p>
+    <h2 class="heading" id="clear-title">{items?.length === 1 ? 'Delete this screenshot?' : `Delete all ${items?.length} screenshots?`}</h2>
+    <p class="muted">{items?.length === 1 ? 'It is' : 'They are'} stored only on this device, so this can’t be undone.</p>
     <div class="choices">
       <Button kind="secondary" onclick={() => dialog.close()}>Cancel</Button>
       <Button kind="danger" icon="trash" onclick={removeAll}>Delete all</Button>

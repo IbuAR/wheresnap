@@ -39,3 +39,11 @@ describe('full-page strategy', () => {
     expect(fake.log).not.toContain('captureRect');
   });
 });
+
+describe('a visible capture', () => {
+  it('keeps nothing if another tab is showing by then', async () => {
+    const fake = fakePage({ width: 800, height: 600, viewportHeight: 600 });
+    fake.api.isShowing = async () => false;
+    await expect(capture(fake.api, TAB, 'visible')).rejects.toBeInstanceOf(PageChanged);
+  });
+});

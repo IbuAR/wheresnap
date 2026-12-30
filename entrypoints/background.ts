@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { browserApi, type Tab } from '../lib/capture/api';
 import { capture } from '../lib/capture';
+import { captureShowing } from '../lib/capture/visible';
 import { cropShot, rectFrom, removeOverlay, selectionOverlay } from '../lib/capture/area';
 import { isBlocked, PageChanged, type FailReason } from '../lib/capture/errors';
 import { getJob, setJob } from '../lib/capture/job';
@@ -69,7 +70,7 @@ async function finishArea(tabId: number, { start, end, view }: Extract<Message, 
   const tab = await findTab(tabId);
   await guard(tab, async () => {
     const time = Date.now();
-    const blob = await browserApi.captureVisible(tab.windowId);
+    const blob = await captureShowing(browserApi, tab);
     await openResult(tab, 'area', time, cropShot(blob, rectFrom(start, end, view), view.dpr));
   });
 }

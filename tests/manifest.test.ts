@@ -22,3 +22,14 @@ describe('built manifests', () => {
     expect(gecko.data_collection_permissions).toEqual({ required: ['none'] });
   });
 });
+
+describe('shortcuts', () => {
+  it.each([chrome, firefox])('suggests Alt+Shift+1, 2 and 3', (get) => {
+    const commands = get().commands ?? {};
+    expect(Object.fromEntries(Object.entries(commands).map(([k, v]) => [k, (v as { suggested_key: { default: string } }).suggested_key.default]))).toEqual({
+      'capture-visible': 'Alt+Shift+1',
+      'capture-area': 'Alt+Shift+2',
+      'capture-full': 'Alt+Shift+3',
+    });
+  });
+});

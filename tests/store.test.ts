@@ -12,6 +12,8 @@ const ids = async () => (await allCaptures()).map((r) => r.id).sort();
 beforeEach(async () => {
   fakeBrowser.reset();
   for (const id of await ids()) await deleteCapture(id);
+  // The fake browser has no commands API.
+  vi.spyOn(fakeBrowser.commands.onCommand, 'addListener').mockImplementation(() => {});
   background.main();
 });
 

@@ -29,3 +29,22 @@ export const cases = [
     },
   ],
 ];
+
+/** Presses a browser shortcut for real, from Firefox's own window. */
+async function press(driver, digit) {
+  const { default: firefox } = await import('selenium-webdriver/firefox.js');
+  const { Key } = await import('selenium-webdriver');
+  await driver.setContext(firefox.Context.CHROME);
+  await driver.actions().keyDown(Key.ALT).keyDown(Key.SHIFT).sendKeys(digit).keyUp(Key.SHIFT).keyUp(Key.ALT).perform();
+  await driver.setContext(firefox.Context.CONTENT);
+}
+
+cases.push([
+  'Alt+Shift+1 captures the visible area',
+  async ({ driver, assert, info, resultTab, PAGES }) => {
+    await driver.get(`${PAGES}/basic.html`);
+    await press(driver, '1');
+    await resultTab(driver);
+    assert.ok((await info(driver)).pageHeight > 100);
+  },
+]);

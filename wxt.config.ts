@@ -12,6 +12,11 @@ export default defineConfig({
     // Automated tests cannot click the toolbar button, which is what grants activeTab.
     ...(e2e ? { host_permissions: ['<all_urls>'] } : {}),
     action: { default_title: 'Wheresnap' },
+    commands: {
+      'capture-visible': { suggested_key: { default: 'Alt+Shift+1' }, description: 'Capture the visible area' },
+      'capture-area': { suggested_key: { default: 'Alt+Shift+2' }, description: 'Capture a selected area' },
+      'capture-full': { suggested_key: { default: 'Alt+Shift+3' }, description: 'Capture the full page' },
+    },
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {

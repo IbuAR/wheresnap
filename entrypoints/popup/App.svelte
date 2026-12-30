@@ -13,6 +13,10 @@
   // Tests open the popup as a tab and name the page under test.
   const target = new URLSearchParams(location.search).get('tab');
 
+  // Whatever the user has set, not the suggested keys.
+  let keys = $state<Record<string, string>>({});
+  void browser.commands.getAll().then((all) => (keys = Object.fromEntries(all.map((c) => [c.name, c.shortcut ?? '']))));
+
   async function start(mode: CaptureMode) {
     const message: Message = { type: 'capture', mode, tabId: target ? Number(target) : undefined };
     await browser.runtime.sendMessage(message);
@@ -29,6 +33,7 @@
       <button type="button" onclick={() => start(m.mode)}>
         <span class="mode-icon"><Icon name={m.icon} /></span>
         <span class="label name">{m.label}</span>
+        <span class="small muted">{keys[`capture-${m.mode}`] ?? ''}</span>
       </button>
     {/each}
   </div>

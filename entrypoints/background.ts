@@ -9,6 +9,10 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message: Message) => {
     if (message.type === 'capture') void start(message.mode, message.tabId);
   });
+  browser.commands.onCommand.addListener((command) => {
+    const mode = command.replace('capture-', '') as CaptureMode;
+    if (command.startsWith('capture-')) void start(mode);
+  });
   browser.tabs.onRemoved.addListener((tabId) => void forgetTab(tabId));
   browser.runtime.onStartup.addListener(() => void purgeCaptures());
 });

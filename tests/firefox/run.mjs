@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { button, capture, css, info, PAGES, pixel, start } from './harness.mjs';
+import { button, capture, css, info, PAGES, pixel, resultTab, start } from './harness.mjs';
 import { cases } from './cases.mjs';
 
 const server = spawn('node', ['scripts/serve.mjs'], { stdio: 'ignore' });
@@ -15,7 +15,7 @@ try {
     if (only && !name.includes(only)) continue;
     const ff = await start(options);
     try {
-      await run({ ...ff, assert, capture, info, pixel, button, css, PAGES, readdirSync, readFileSync, path });
+      await run({ ...ff, assert, capture, resultTab, info, pixel, button, css, PAGES, readdirSync, readFileSync, path });
       console.log(`  ok    ${name}`);
     } catch (e) {
       failed++;

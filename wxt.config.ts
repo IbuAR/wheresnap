@@ -23,7 +23,16 @@ export default defineConfig({
       },
     ],
   }),
-  manifest: ({ browser }) => ({
+  manifest: ({ browser, command }) => ({
+    // Nothing is loaded or contacted outside the extension. Left off in development, for reloading.
+    ...(command === 'build'
+      ? {
+          content_security_policy: {
+            extension_pages:
+              "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'",
+          },
+        }
+      : {}),
     name: 'Wheresnap',
     permissions: ['activeTab', 'scripting', 'storage', 'downloads'],
     // Automated tests cannot click the toolbar button, which is what grants activeTab.

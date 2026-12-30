@@ -5,27 +5,38 @@ import { FONTS, layoutBar, MIN_BAR_WIDTH, type Bar, type BarInfo } from './layou
 /** Where the page region sits in the finished image, in image pixels. */
 export type Composed = { pageLeft: number; pageTop: number; pageWidth: number; pageHeight: number };
 
+export type BarStyle = { position: 'top' | 'bottom'; colour: 'light' | 'dark' };
+
+/** The bar is measured with the bundled font, so it has to be loaded first. */
+const loadFonts = () => Promise.all(Object.values(FONTS).map((font) => document.fonts.load(font)));
+
+function measureBar(ctx: CanvasRenderingContext2D, info: BarInfo, width: number): Bar {
+  return layoutBar(info, width, (text, role) => {
+    ctx.font = FONTS[role];
+    return ctx.measureText(text).width;
+  });
+}
+
 /** Draws the info bar and the page parts at full capture resolution. */
-export async function compose(shot: Shot, info: BarInfo | null, canvas: HTMLCanvasElement): Promise<Composed> {
-  // The bar is measured with the bundled font, so it has to be loaded first.
-  await Promise.all(Object.values(FONTS).map((font) => document.fonts.load(font)));
+export async function compose(shot: Shot, info: BarInfo | null, canvas: HTMLCanvasElement, style: BarStyle = { position: 'top', colour: 'light' }): Promise<Composed> {
+  await loadFonts();
   const px = (css: number) => Math.round(css * shot.dpr);
   const width = info ? Math.max(shot.width, MIN_BAR_WIDTH) : shot.width;
 
   const ctx = canvas.getContext('2d')!;
-  const bar = info
-    ? layoutBar(info, width, (text, role) => {
-        ctx.font = FONTS[role];
-        return ctx.measureText(text).width;
-      })
-    : null;
+  const bar = info ? measureBar(ctx, info, width) : null;
   const barHeight = bar?.height ?? 0;
 
   canvas.width = px(width);
   canvas.height = px(barHeight) + px(shot.height);
-  const page = { pageLeft: px((width - shot.width) / 2), pageTop: px(barHeight), pageWidth: px(shot.width), pageHeight: px(shot.height) };
-
-  if (bar) paintBar(ctx, bar, shot.dpr);
+  const atTop = style.position === 'top';
+  const page = { pageLeft: px((width - shot.width) / 2), pageTop: atTop ? px(barHeight) : 0, pageWidth: px(shot.width), pageHeight: px(shot.height) };
+  // Behind a page narrower than the bar.
+  if (info) {
+    ctx.fillStyle = COLORS[`bar-${style.colour}-bg`];
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (bar) paintBar(ctx, bar, shot.dpr, style.colour, atTop ? 0 : page.pageHeight);
 
   ctx.save();
   ctx.beginPath();
@@ -42,19 +53,30 @@ export async function compose(shot: Shot, info: BarInfo | null, canvas: HTMLCanv
   return page;
 }
 
-function paintBar(ctx: CanvasRenderingContext2D, bar: Bar, dpr: number) {
-  ctx.fillStyle = COLORS['bar-light-bg'];
-  ctx.fillRect(0, 0, ctx.canvas.width, Math.round(bar.height * dpr));
+/** The bar on its own, drawn by the same code as the export. */
+export async function drawBarPreview(canvas: HTMLCanvasElement, info: BarInfo, width: number, colour: BarStyle['colour']) {
+  await loadFonts();
+  const ctx = canvas.getContext('2d')!;
+  const bar = measureBar(ctx, info, width);
+  const dpr = devicePixelRatio;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(bar.height * dpr);
+  paintBar(ctx, bar, dpr, colour, 0);
+}
 
+function paintBar(ctx: CanvasRenderingContext2D, bar: Bar, dpr: number, colour: BarStyle['colour'], top: number) {
   ctx.save();
+  ctx.translate(0, top);
+  ctx.fillStyle = COLORS[`bar-${colour}-bg`];
+  ctx.fillRect(0, 0, ctx.canvas.width, Math.round(bar.height * dpr));
   ctx.scale(dpr, dpr);
-  ctx.fillStyle = COLORS['bar-light-field'];
+  ctx.fillStyle = COLORS[`bar-${colour}-field`];
   ctx.beginPath();
   ctx.roundRect(bar.field.x, bar.field.y, bar.field.width, bar.field.height, bar.field.radius);
   ctx.fill();
-  ctx.fillStyle = COLORS['bar-light-ink'];
   ctx.textBaseline = 'middle';
   for (const t of bar.texts) {
+    ctx.fillStyle = colour === 'dark' && t.role === 'address' ? COLORS['bar-dark-field-ink'] : COLORS[`bar-${colour}-ink`];
     ctx.font = FONTS[t.role];
     ctx.textAlign = t.align;
     ctx.fillText(t.text, t.x, t.y + t.lineHeight / 2);

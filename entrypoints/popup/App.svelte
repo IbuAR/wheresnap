@@ -33,7 +33,7 @@
     if (blocked) failure = FAILURES.blocked;
     currentTab = tab?.id;
     settings = await getSettings();
-    preview = { title: tab?.title ?? '', address: (tab?.url ?? '').replace(/^https?:\/\//, ''), time: formatTime(Date.now()) };
+    preview = { title: tab?.title ?? '', address: (tab?.url ?? '').replace(/^https?:\/\//, ''), time: formatTime(Date.now(), settings.time) };
     await show(await getJob(), true);
   }
   async function show(job: Job | undefined, opening = false) {
@@ -69,6 +69,9 @@
 <main>
   <header>
     <Brand />
+    <span class="pages">
+      <button type="button" aria-label="Options" onclick={() => browser.runtime.openOptionsPage()}><Icon name="settings" /></button>
+    </span>
   </header>
   {#if progress}
     <section>
@@ -170,6 +173,21 @@
   .dark .address {
     background: var(--bar-dark-field);
     color: var(--bar-dark-field-ink);
+  }
+  .pages {
+    display: flex;
+    gap: 4px;
+  }
+  .pages button {
+    display: flex;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--corner-control);
+    background: transparent;
+    cursor: pointer;
+  }
+  .pages button:hover {
+    background: var(--tint);
   }
   .modes {
     display: flex;

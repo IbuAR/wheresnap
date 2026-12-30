@@ -41,9 +41,9 @@
       gone = true;
       return;
     }
-    const info = { title: record.title, url: record.url, time: formatTime(record.time) };
     const settings = await getSettings();
-    page = await compose(record, settings.bar ? info : null, canvas);
+    const info = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
+    page = await compose(record, settings.bar ? info : null, canvas, { position: settings.position, colour: settings.barColour });
     width = canvas.width / record.dpr;
     label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
     name = defaultName(record.url, record.time);

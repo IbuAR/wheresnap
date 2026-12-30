@@ -77,10 +77,13 @@ export function layoutBar(info: BarInfo, width: number, measure: Measure): Bar {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const two = (n: number) => String(n).padStart(2, '0');
 
-/** "30 Dec 2026, 19:42:08 UTC+05:30" in the computer's time zone. */
-export function formatTime(ms: number): string {
+/** "30 Dec 2026, 19:42:08 UTC+05:30" in the computer's time zone, or "30 Dec 2026, 14:12:08 UTC". */
+export function formatTime(ms: number, zone: 'local' | 'utc' = 'local'): string {
   const d = new Date(ms);
-  const offset = -d.getTimezoneOffset();
-  const zone = `UTC${offset < 0 ? '-' : '+'}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())} ${zone}`;
+  const offset = zone === 'utc' ? 0 : -d.getTimezoneOffset();
+  // Shifting the instant lets the UTC getters read either zone.
+  const at = new Date(ms + offset * 60_000);
+  const sign = offset < 0 ? '-' : '+';
+  const suffix = zone === 'utc' ? 'UTC' : `UTC${sign}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}, ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}:${two(at.getUTCSeconds())} ${suffix}`;
 }

@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { browser } from 'wxt/browser';
+  import Button from '../../lib/ui/Button.svelte';
+  import Choice from '../../lib/ui/Choice.svelte';
+  import PageHeader from '../../lib/ui/PageHeader.svelte';
+  import Toggle from '../../lib/ui/Toggle.svelte';
+  import { getSettings, updateSettings, type Settings } from '../../lib/settings';
+  import BarPreview from './BarPreview.svelte';
+
+  let settings = $state<Settings>();
+  let shortcuts = $state<{ name: string; keys: string }[]>([]);
+  let manualShortcuts = $state(false);
+  const MODE_NAMES: Record<string, string> = { 'capture-visible': 'Visible area', 'capture-area': 'Selected area', 'capture-full': 'Full page' };
+
+  void getSettings().then((s) => (settings = s));
+  void browser.commands.getAll().then((all) => {
+    shortcuts = all.filter((c) => c.name! in MODE_NAMES).map((c) => ({ name: MODE_NAMES[c.name!]!, keys: c.shortcut || 'Not set' }));
+  });
+
+  const set = async (patch: Partial<Settings>) => (settings = await updateSettings(patch));
+
+  async function changeShortcuts() {
+    const commands = browser.commands as { openShortcutSettings?: () => Promise<void> };
+    if (commands.openShortcutSettings) return commands.openShortcutSettings();
+    if (import.meta.env.FIREFOX) return void (manualShortcuts = true);
+    await browser.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  }
+</script>
+
+<PageHeader current="options" />
+<main>
+  <h1 class="title">Options</h1>
+  {#if settings}
+    <section aria-labelledby="bar">
+      <h2 class="heading" id="bar">Info bar</h2>
+      <BarPreview {settings} />
+      <div class="row">
+        <span class="label">Show the info bar</span>
+        <Toggle label="Show the info bar" checked={settings.bar} onchange={(bar) => set({ bar })} />
+      </div>
+      <div class="row">
+        <span class="label">Position</span>
+        <Choice label="Position" value={settings.position} options={[{ value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }]} onchange={(position) => set({ position })} />
+      </div>
+      <div class="row">
+        <span class="label">Colour</span>
+        <Choice label="Colour" value={settings.barColour} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} onchange={(barColour) => set({ barColour })} />
+      </div>
+      <div class="row">
+        <span class="label">Time</span>
+        <Choice label="Time" value={settings.time} options={[{ value: 'local', label: 'Local' }, { value: 'utc', label: 'UTC' }]} onchange={(time) => set({ time })} />
+      </div>
+    </section>
+
+    <section aria-labelledby="shortcuts">
+      <h2 class="heading" id="shortcuts">Shortcuts</h2>
+      {#each shortcuts as s (s.name)}
+        <div class="row">
+          <span class="label">{s.name}</span>
+          <span class="muted">{s.keys}</span>
+        </div>
+      {/each}
+      <div><Button kind="secondary" onclick={changeShortcuts}>Change shortcuts</Button></div>
+      {#if manualShortcuts}
+        <p class="muted" role="status">Open Add-ons and themes, choose the gear button, then Manage Extension Shortcuts.</p>
+      {/if}
+    </section>
+  {/if}
+</main>
+
+<style>
+  :global(body) {
+    background: var(--ground);
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 44px 20px 48px;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px;
+    background: var(--surface);
+    border-radius: var(--corner-panel);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+</style>

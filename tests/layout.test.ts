@@ -40,3 +40,9 @@ describe('bar time', () => {
     expect(formatTime(at.getTime())).toBe('30 Dec 2026, 19:42:08 UTC+05:30');
   });
 });
+
+describe('bar options', () => {
+  it('can show UTC instead of local time', () => {
+    expect(formatTime(Date.UTC(2026, 11, 30, 14, 12, 8), 'utc')).toBe('30 Dec 2026, 14:12:08 UTC');
+  });
+});

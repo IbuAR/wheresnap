@@ -4,7 +4,7 @@ import { PageChanged } from './errors';
 import { maxPageHeight } from './limits';
 import { measurePage } from './page';
 import { layOutWholePage, preparePage } from './page-state';
-import { loadLazyContent } from './preload';
+import { preload } from './preload';
 import { Cancelled, LOAD_CAP, restore, type Options } from './scroll-stitch';
 import { nextPaint } from './visible';
 
@@ -17,7 +17,8 @@ export async function captureDocument(api: CaptureApi, tab: Tab, { isCancelled, 
   await api.run(tab.id, preparePage, []);
   try {
     onPart?.(0, 2);
-    await api.run(tab.id, loadLazyContent, [LOAD_CAP]);
+    await preload(api, tab.id, LOAD_CAP, isCancelled);
+    if (isCancelled?.()) throw new Cancelled();
     const size = await api.run(tab.id, measurePage, []);
     const limit = maxPageHeight(size.dpr);
     const height = Math.min(Math.max(size.height, size.viewportHeight), limit);

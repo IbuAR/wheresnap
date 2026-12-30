@@ -3,7 +3,7 @@ import type { CaptureApi, Tab } from './api';
 import { PageChanged } from './errors';
 import { measurePage, scrollPage } from './page';
 import { maxPageHeight } from './limits';
-import { loadLazyContent } from './preload';
+import { preload } from './preload';
 import { nextPaint } from './visible';
 import { hideRepeats, preparePage, restorePage } from './page-state';
 
@@ -32,19 +32,25 @@ export async function captureFullPage(api: CaptureApi, tab: Tab, options: Option
 }
 
 async function stitch(api: CaptureApi, tab: Tab, { isCancelled, onPart }: Options): Promise<Shot> {
-  await api.run(tab.id, loadLazyContent, [LOAD_CAP]);
+  // A first count, so there is progress to show, and to cancel, during the pre-scroll.
+  const partsIn = (page: { height: number; viewportHeight: number; dpr: number }) =>
+    Math.max(1, Math.ceil(Math.min(Math.max(page.height, page.viewportHeight), maxPageHeight(page.dpr)) / page.viewportHeight));
+  const before = partsIn(await api.run(tab.id, measurePage, []));
+  onPart?.(0, before);
+  await preload(api, tab.id, LOAD_CAP, isCancelled);
+  if (isCancelled?.()) throw new Cancelled();
   // Measured afterwards: the page may have grown.
   const size = await api.run(tab.id, measurePage, []);
   const limit = maxPageHeight(size.dpr);
   const height = Math.min(Math.max(size.height, size.viewportHeight), limit);
-  const count = Math.max(1, Math.ceil(height / size.viewportHeight));
+  const count = partsIn(size);
   const parts: Part[] = [];
   // A capture of another tab or page must never end up in this image.
   const check = async () => {
     if (isCancelled?.()) throw new Cancelled();
     if (!(await api.isShowing(tab))) throw new PageChanged();
   };
-  onPart?.(0, count);
+  if (count !== before) onPart?.(0, count);
   for (let i = 0; i < count; i++) {
     if (i) await api.wait(BETWEEN_CAPTURES);
     await check();

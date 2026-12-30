@@ -23,7 +23,21 @@ export type HistoryItem = {
   size?: number;
 };
 
-export const saveToHistory = (item: HistoryItem) => request('history', 'readwrite', (s) => s.put({ ...item, size: item.image.size + item.thumb.size }));
+export const HISTORY_CAP = 500 * 1024 * 1024;
+
+/** Saves, then removes the oldest others until everything fits. One too large to ever fit isn't kept. */
+export async function saveToHistory(item: HistoryItem, cap = HISTORY_CAP) {
+  const size = item.image.size + item.thumb.size;
+  if (size > cap) return;
+  await request('history', 'readwrite', (s) => s.put({ ...item, size }));
+  const others = (await historyItems()).filter((i) => i.id !== item.id);
+  let total = others.reduce((sum, i) => sum + (i.size ?? 0), size);
+  for (const old of others.reverse()) {
+    if (total <= cap) break;
+    await deleteFromHistory(old.id);
+    total -= old.size ?? 0;
+  }
+}
 
 export async function historyItems(): Promise<HistoryItem[]> {
   const all = await request<HistoryItem[]>('history', 'readonly', (s) => s.getAll());

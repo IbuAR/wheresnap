@@ -2,6 +2,9 @@
   import { browser } from 'wxt/browser';
   import Icon from '../../lib/ui/Icon.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
+  import Notice from '../../lib/ui/Message.svelte';
+  import { FAILURES, isBlocked } from '../../lib/capture/errors';
+  import { getJob, setJob } from '../../lib/capture/job';
   import type { CaptureMode, Message } from '../../lib/types';
 
   const MODES = [
@@ -12,6 +15,21 @@
 
   // Tests open the popup as a tab and name the page under test.
   const target = new URLSearchParams(location.search).get('tab');
+
+  let blocked = $state(false);
+  let failure = $state('');
+
+  async function load() {
+    const [tab] = target ? [await browser.tabs.get(Number(target))] : await browser.tabs.query({ active: true, currentWindow: true });
+    blocked = isBlocked(tab?.url);
+    if (blocked) failure = FAILURES.blocked;
+    const job = await getJob();
+    if (job?.state === 'failed' && job.tabId === tab?.id) {
+      failure = FAILURES[job.reason];
+      await setJob(null, job.tabId);
+    }
+  }
+  void load();
 
   // Whatever the user has set, not the suggested keys.
   let keys = $state<Record<string, string>>({});
@@ -28,9 +46,12 @@
   <header>
     <Brand />
   </header>
+  {#if failure}
+    <Notice kind="error">{failure}</Notice>
+  {/if}
   <div class="modes">
     {#each MODES as m (m.mode)}
-      <button type="button" onclick={() => start(m.mode)}>
+      <button type="button" disabled={blocked} onclick={() => start(m.mode)}>
         <span class="mode-icon"><Icon name={m.icon} /></span>
         <span class="label name">{m.label}</span>
         <span class="small muted">{keys[`capture-${m.mode}`] ?? ''}</span>
@@ -73,6 +94,12 @@
   }
   .modes button:hover {
     background: var(--tint);
+  }
+  .modes button:disabled,
+  .modes button:disabled span {
+    background: transparent;
+    color: var(--disabled);
+    cursor: default;
   }
   .mode-icon {
     display: flex;

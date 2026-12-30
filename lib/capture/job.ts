@@ -1,0 +1,34 @@
+import { browser } from 'wxt/browser';
+import { FAILURES, type FailReason } from './errors';
+
+/** What the current or last capture is doing. Kept in session storage because the background may be stopped. */
+export type Job =
+  | { tabId: number; state: 'running'; done: number; total: number }
+  | { tabId: number; state: 'failed'; reason: FailReason };
+
+export async function getJob(): Promise<Job | undefined> {
+  return (await browser.storage.session.get('job')).job as Job | undefined;
+}
+
+export function watchJob(listener: (job: Job | undefined) => void) {
+  browser.storage.session.onChanged.addListener((changes) => {
+    if ('job' in changes) listener(changes.job!.newValue as Job | undefined);
+  });
+}
+
+/** Stores the job and shows it on the toolbar icon. */
+export async function setJob(job: Job | null, tabId = job?.tabId) {
+  if (job) await browser.storage.session.set({ job });
+  else await browser.storage.session.remove('job');
+  if (tabId === undefined) return;
+  const failed = job?.state === 'failed';
+  const text = !job ? '' : failed ? '!' : `${Math.round((job.done / job.total) * 100)}%`;
+  try {
+    await browser.action.setBadgeBackgroundColor({ tabId, color: failed ? '#b8233a' : '#16222f' });
+    await browser.action.setBadgeTextColor({ tabId, color: '#ffffff' });
+    await browser.action.setBadgeText({ tabId, text });
+    await browser.action.setTitle({ tabId, title: failed ? `Wheresnap: ${FAILURES[job.reason]}` : 'Wheresnap' });
+  } catch {
+    // The tab has been closed; there is no icon to update.
+  }
+}

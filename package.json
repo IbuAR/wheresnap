@@ -24,6 +24,7 @@
     "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.11.0",
     "@playwright/test": "1.66.1",
     "@types/chrome": "0.3.10",
     "@types/node": "26.6.12",

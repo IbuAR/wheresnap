@@ -40,6 +40,8 @@
   let notice = $state<{ kind: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   let panel = $state(false);
+  /** The button that opened the panel, to give the focus back to. */
+  let opener: HTMLElement | undefined;
   let dpr = $state(1);
   let history = $state.raw(newHistory());
   let tool = $state<Tool>('select');
@@ -164,6 +166,7 @@
   function onkeydown(e: KeyboardEvent) {
     const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
     if (e.key === 'Escape') {
+      if (panel) opener?.focus();
       panel = false;
       selectedId = null;
       if (tool === 'crop') chooseTool('select');
@@ -248,7 +251,10 @@
   <div class="actions">
     {#if !gone}
       <Button icon="copy" disabled={!ready} onclick={copy}>Copy</Button>
-      <Button kind="secondary" icon="download" disabled={!ready} aria-expanded={panel} onclick={() => (panel = !panel)}>Download</Button>
+      <Button kind="secondary" icon="download" disabled={!ready} aria-expanded={panel} onclick={(e: MouseEvent) => {
+        opener = e.currentTarget as HTMLElement;
+        panel = !panel;
+      }}>Download</Button>
     {/if}
   </div>
 </header>

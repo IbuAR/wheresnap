@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { browser } from 'wxt/browser';
   import { copyImage } from '../../lib/export/copy';
+  import DownloadPanel from './DownloadPanel.svelte';
+  import { defaultName } from '../../lib/export/filename';
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
@@ -18,6 +20,9 @@
   let label = $state('');
 
   let notice = $state<{ kind: 'success' | 'error' | 'warning'; text: string } | null>(null);
+
+  let panel = $state(false);
+  let name = $state('');
 
   async function copy() {
     notice = null;
@@ -39,6 +44,7 @@
     page = await compose(record, info, canvas);
     width = canvas.width / record.dpr;
     label = `Screenshot of ${info.title}, ${info.url}, ${info.time}`;
+    name = defaultName(record.url, record.time);
     ready = true;
   });
 </script>
@@ -48,9 +54,14 @@
   <div class="actions">
     {#if !gone}
       <Button icon="copy" disabled={!ready} onclick={copy}>Copy</Button>
+      <Button kind="secondary" icon="download" disabled={!ready} aria-expanded={panel} onclick={() => (panel = !panel)}>Download</Button>
     {/if}
   </div>
 </header>
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (panel = false)} />
+{#if panel}
+  <DownloadPanel {canvas} bind:name />
+{/if}
 <main class:centre={gone}>
   {#if gone}
     <h2 class="title">This capture is no longer available</h2>

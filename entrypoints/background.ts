@@ -43,27 +43,28 @@ async function findTab(tabId?: number): Promise<Tab> {
 
 async function start(mode: CaptureMode, tabId?: number) {
   if (running) return;
-  const tab = await findTab(tabId);
-  await setJob(null, tab.id);
-  if (isBlocked(tab.url)) return fail(tab.id, 'blocked');
-  await guard(tab, async () => {
-    // The selection layer answers with an 'area' message once the user has dragged.
-    if (mode === 'area') return void (await browserApi.run(tab.id, selectionOverlay, [COLORS['bar-dark-bg']]));
-    await browserApi.run(tab.id, removeOverlay, []);
-    const time = Date.now();
-    running = true;
-    cancelled = false;
-    try {
+  // Taken before anything is awaited, so a second trigger can't slip in.
+  running = true;
+  cancelled = false;
+  try {
+    const tab = await findTab(tabId);
+    await setJob(null, tab.id);
+    if (isBlocked(tab.url)) return await fail(tab.id, 'blocked');
+    await guard(tab, async () => {
+      // The selection layer answers with an 'area' message once the user has dragged.
+      if (mode === 'area') return void (await browserApi.run(tab.id, selectionOverlay, [COLORS['bar-dark-bg']]));
+      await browserApi.run(tab.id, removeOverlay, []);
+      const time = Date.now();
       const shot = await capture(browserApi, tab, mode, {
         isCancelled: () => cancelled,
         onPart: (done, total) => void setJob({ tabId: tab.id, state: 'running', done, total }),
       });
       await setJob(null, tab.id);
       if (shot) await openResult(tab, mode, time, shot);
-    } finally {
-      running = false;
-    }
-  });
+    });
+  } finally {
+    running = false;
+  }
 }
 
 async function finishArea(tabId: number, { start, end, view }: Extract<Message, { type: 'area' }>) {

@@ -12,7 +12,7 @@
   import { getCapture } from '../../lib/store/temporary';
 
   const id = new URLSearchParams(location.search).get('id') ?? '';
-  let canvas: HTMLCanvasElement;
+  let canvas = $state() as HTMLCanvasElement;
   let ready = $state(false);
   let gone = $state(false);
   let page = $state({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
@@ -62,7 +62,7 @@
 {#if panel}
   <DownloadPanel {canvas} bind:name />
 {/if}
-<main class:centre={gone}>
+<main class={{ centre: gone }}>
   {#if gone}
     <h2 class="title">This capture is no longer available</h2>
     <p class="muted">Captures are deleted when you close their tab, unless history is on.<br />Take the screenshot again to continue.</p>

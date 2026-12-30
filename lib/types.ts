@@ -23,4 +23,6 @@ export type CaptureRecord = Shot & {
   url: string;
 };
 
-export type Message = { type: 'capture'; mode: CaptureMode; tabId?: number };
+export type Message =
+  | { type: 'capture'; mode: CaptureMode; tabId?: number }
+  | { type: 'area'; start: { x: number; y: number }; end: { x: number; y: number }; view: { width: number; height: number; dpr: number } };

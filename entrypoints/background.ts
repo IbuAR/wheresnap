@@ -1,15 +1,18 @@
 import { browser } from 'wxt/browser';
 import { browserApi, type Tab } from '../lib/capture/api';
 import { capture } from '../lib/capture';
-import { isBlocked, PageChanged } from '../lib/capture/errors';
+import { cropShot, rectFrom, selectionOverlay } from '../lib/capture/area';
+import { isBlocked, PageChanged, type FailReason } from '../lib/capture/errors';
 import { setJob } from '../lib/capture/job';
 import { forgetTab, purgeCaptures, putCapture } from '../lib/store/temporary';
-import type { CaptureMode, CaptureRecord, Message } from '../lib/types';
+import { COLORS } from '../lib/compose/colors';
+import type { CaptureMode, CaptureRecord, Message, Shot } from '../lib/types';
 
 /** Coordinates only; keeps no state in memory because the browser may stop it at any time. */
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message: Message) => {
+  browser.runtime.onMessage.addListener((message: Message, sender) => {
     if (message.type === 'capture') void start(message.mode, message.tabId);
+    if (message.type === 'area' && sender.tab?.id !== undefined) void finishArea(sender.tab.id, message);
   });
   browser.commands.onCommand.addListener((command) => {
     const mode = command.replace('capture-', '') as CaptureMode;
@@ -30,18 +33,38 @@ async function findTab(tabId?: number): Promise<Tab> {
 async function start(mode: CaptureMode, tabId?: number) {
   const tab = await findTab(tabId);
   await setJob(null, tab.id);
-  if (isBlocked(tab.url)) return setJob({ tabId: tab.id, state: 'failed', reason: 'blocked' });
-  const time = Date.now();
-  try {
+  if (isBlocked(tab.url)) return fail(tab.id, 'blocked');
+  await guard(tab, async () => {
+    // The selection layer answers with an 'area' message once the user has dragged.
+    if (mode === 'area') return void (await browserApi.run(tab.id, selectionOverlay, [COLORS['bar-dark-bg']]));
+    const time = Date.now();
     const shot = await capture(browserApi, tab, mode);
-    if (shot) await openResult(tab, { ...shot, id: crypto.randomUUID(), mode, time, title: tab.title, url: tab.url });
+    if (shot) await openResult(tab, mode, time, shot);
+  });
+}
+
+async function finishArea(tabId: number, { start, end, view }: Extract<Message, { type: 'area' }>) {
+  const tab = await findTab(tabId);
+  await guard(tab, async () => {
+    const time = Date.now();
+    const blob = await browserApi.captureVisible(tab.windowId);
+    await openResult(tab, 'area', time, cropShot(blob, rectFrom(start, end, view), view.dpr));
+  });
+}
+
+const fail = (tabId: number, reason: FailReason) => setJob({ tabId, state: 'failed', reason });
+
+async function guard(tab: Tab, work: () => Promise<void>) {
+  try {
+    await work();
   } catch (error) {
     console.warn('Capture failed', error);
-    await setJob({ tabId: tab.id, state: 'failed', reason: error instanceof PageChanged ? 'changed' : 'blocked' });
+    await fail(tab.id, error instanceof PageChanged ? 'changed' : 'blocked');
   }
 }
 
-async function openResult(tab: Tab, record: CaptureRecord) {
+async function openResult(tab: Tab, mode: CaptureMode, time: number, shot: Shot) {
+  const record: CaptureRecord = { ...shot, id: crypto.randomUUID(), mode, time, title: tab.title, url: tab.url };
   await putCapture(record);
   const result = await browser.tabs.create({ url: browser.runtime.getURL(`/result.html?id=${record.id}`), windowId: tab.windowId });
   await putCapture({ ...record, tabId: result.id });

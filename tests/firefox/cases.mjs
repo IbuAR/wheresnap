@@ -48,3 +48,18 @@ cases.push([
     assert.ok((await info(driver)).pageHeight > 100);
   },
 ]);
+
+cases.push([
+  'Alt+Shift+2 then a drag captures that rectangle',
+  async ({ driver, assert, info, pixel, resultTab, css, PAGES }) => {
+    await driver.get(`${PAGES}/basic.html`);
+    await press(driver, '2');
+    await css(driver, 'wheresnap-overlay');
+    await driver.actions().move({ x: 40, y: 60 }).press().move({ x: 150, y: 130, duration: 100 }).release().perform();
+    await resultTab(driver);
+    const i = await info(driver);
+    assert.ok(Math.abs(i.width - 110) <= 1 && Math.abs(i.pageHeight - 70) <= 1, `${i.width}x${i.pageHeight}`);
+    assert.deepEqual(await pixel(driver, 1, 1), [255, 0, 0]);
+    assert.deepEqual(await pixel(driver, 61, 41), [255, 255, 255]);
+  },
+]);

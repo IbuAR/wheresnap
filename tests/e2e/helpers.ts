@@ -19,7 +19,8 @@ export async function ready(result: Page): Promise<Page> {
 /** Size of the exported image and of its page region, in image pixels. */
 export function imageInfo(result: Page) {
   return result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => ({
-    width: c.width,
+    width: Number(c.dataset.pageWidth),
+    imageWidth: c.width,
     height: c.height,
     pageTop: Number(c.dataset.pageTop),
     pageHeight: Number(c.dataset.pageHeight),
@@ -29,7 +30,7 @@ export function imageInfo(result: Page) {
 /** Colour at a point of the page region, in image pixels. */
 export function pixel(result: Page, x: number, y: number): Promise<number[]> {
   return result.getByTestId('capture').evaluate(
-    (c: HTMLCanvasElement, [px, py]) => [...c.getContext('2d')!.getImageData(px!, py! + Number(c.dataset.pageTop), 1, 1).data].slice(0, 3),
+    (c: HTMLCanvasElement, [px, py]) => [...c.getContext('2d')!.getImageData(px! + Number(c.dataset.pageLeft), py! + Number(c.dataset.pageTop), 1, 1).data].slice(0, 3),
     [x, y],
   );
 }

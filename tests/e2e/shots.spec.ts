@@ -5,7 +5,8 @@ import { capture } from './helpers';
 test('shots', async ({ context, worker, extensionId }) => {
   test.skip(!process.env.SHOTS, 'set SHOTS to a folder to save screenshots');
   const dir = process.env.SHOTS!;
-  const page = await openPage(context, 'basic.html');
+  const page = await openPage(context, 'long.html');
+  await page.goto(page.url() + '?step=payment&cart=8842&session=7f3a91c2e8&returnTo=%2Forders%2Fconfirmation&campaign=winter-planting&items=pot-30%2Ccompost-40');
   const popup = await openPopup(context, worker, extensionId, page);
   await popup.locator('main').screenshot({ path: `${dir}/popup.png` });
   await popup.close();

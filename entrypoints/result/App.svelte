@@ -4,13 +4,16 @@
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose } from '../../lib/compose/draw';
+  import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
 
   const id = new URLSearchParams(location.search).get('id') ?? '';
   let canvas: HTMLCanvasElement;
   let ready = $state(false);
   let gone = $state(false);
-  let size = $state({ pageTop: 0, pageHeight: 0, width: 0, title: '' });
+  let page = $state({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
+  let width = $state(0);
+  let label = $state('');
 
   onMount(async () => {
     const record = await getCapture(id);
@@ -18,8 +21,10 @@
       gone = true;
       return;
     }
-    const out = await compose(record, canvas);
-    size = { pageTop: out.pageTop, pageHeight: out.pageHeight, width: canvas.width / record.dpr, title: record.title };
+    const info = { title: record.title, url: record.url, time: formatTime(record.time) };
+    page = await compose(record, info, canvas);
+    width = canvas.width / record.dpr;
+    label = `Screenshot of ${info.title}, ${info.url}, ${info.time}`;
     ready = true;
   });
 </script>
@@ -38,10 +43,12 @@
       bind:this={canvas}
       data-testid="capture"
       data-ready={ready}
-      data-page-top={size.pageTop}
-      data-page-height={size.pageHeight}
-      style:width="{size.width}px"
-      aria-label="Screenshot of {size.title}"
+      data-page-left={page.pageLeft}
+      data-page-top={page.pageTop}
+      data-page-width={page.pageWidth}
+      data-page-height={page.pageHeight}
+      style:width="{width}px"
+      aria-label={label}
     ></canvas>
   </div>
 </main>

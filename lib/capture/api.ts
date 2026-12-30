@@ -18,12 +18,26 @@ export type CaptureApi = {
   wait(ms: number): Promise<void>;
 };
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Chrome allows two captures a second. A third waits its turn instead of failing. */
+export async function patiently<T>(take: () => Promise<T>, pause: (ms: number) => Promise<void> = wait): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await take();
+    } catch (error) {
+      if (tries === 3 || !String(error).includes('MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND')) throw error;
+      await pause(550);
+    }
+  }
+}
+
 const blobOf = async (dataUrl: string) => (await fetch(dataUrl)).blob();
 
 export const browserApi: CaptureApi = {
   fullPage: import.meta.env.FIREFOX ? 'rect' : 'stitch',
   async captureVisible(windowId) {
-    return blobOf(await browser.tabs.captureVisibleTab(windowId, { format: 'png' }));
+    return blobOf(await patiently(() => browser.tabs.captureVisibleTab(windowId, { format: 'png' })));
   },
   async captureRect(windowId, rect, scale) {
     return blobOf(await browser.tabs.captureVisibleTab(windowId, { format: 'png', rect, scale } as object));
@@ -36,5 +50,5 @@ export const browserApi: CaptureApi = {
     const now = await browser.tabs.get(tab.id);
     return now.active && now.windowId === tab.windowId && now.url === tab.url;
   },
-  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  wait,
 };

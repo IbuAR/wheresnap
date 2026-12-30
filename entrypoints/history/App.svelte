@@ -2,7 +2,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { browser } from 'wxt/browser';
   import { getSettings, updateSettings } from '../../lib/settings';
-  import { historyItems, type HistoryItem } from '../../lib/store/history';
+  import { clearHistory, deleteFromHistory, historyItems, type HistoryItem } from '../../lib/store/history';
   import { whenLabel } from '../../lib/store/when';
   import Button from '../../lib/ui/Button.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
@@ -32,6 +32,19 @@
     on = true;
   }
 
+  let dialog = $state() as HTMLDialogElement;
+
+  async function remove(id: string) {
+    await deleteFromHistory(id);
+    await load();
+  }
+
+  async function removeAll() {
+    dialog.close();
+    await clearHistory();
+    await load();
+  }
+
   const address = (url: string) => url.replace(/^https?:\/\//, '');
   const open = (id: string) => browser.tabs.create({ url: browser.runtime.getURL(`/result.html?saved=${id}`) });
 </script>
@@ -42,6 +55,9 @@
 <main>
   <div class="top">
     <h1 class="title">History</h1>
+    {#if items?.length}
+      <Button kind="danger" icon="trash" onclick={() => dialog.showModal()}>Clear all</Button>
+    {/if}
   </div>
   {#if items && !items.length}
     <div class="empty">
@@ -74,6 +90,9 @@
                 <span class="small muted">{whenLabel(item.time)}. {MODES[item.mode]}, {TYPES[item.type]}</span>
               </span>
             </button>
+            <button type="button" class="delete" aria-label="Delete {item.title || address(item.url)}" title="Delete" onclick={() => remove(item.id)}>
+              <Icon name="trash" />
+            </button>
           </li>
         {/each}
       </ul>
@@ -86,6 +105,14 @@
       </div>
     {/if}
   {/if}
+  <dialog bind:this={dialog} aria-labelledby="clear-title">
+    <h2 class="heading" id="clear-title">Delete all {items?.length === 1 ? '1 screenshot' : `${items?.length} screenshots`}?</h2>
+    <p class="muted">They are stored only on this device, so this can’t be undone.</p>
+    <div class="choices">
+      <Button kind="secondary" onclick={() => dialog.close()}>Cancel</Button>
+      <Button kind="danger" icon="trash" onclick={removeAll}>Delete all</Button>
+    </div>
+  </dialog>
 </main>
 
 <style>
@@ -183,6 +210,39 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .delete {
+    display: flex;
+    flex: none;
+    padding: 8px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--corner-control);
+    cursor: pointer;
+  }
+  .delete:hover {
+    background: var(--tint);
+    color: var(--danger);
+  }
+  dialog {
+    width: min(400px, calc(100vw - 40px));
+    padding: 24px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--corner-panel);
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop {
+    background: rgb(20 24 27 / 0.45);
+  }
+  dialog p {
+    margin: 12px 0 20px;
+  }
+  .choices {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
   img {
     flex: none;

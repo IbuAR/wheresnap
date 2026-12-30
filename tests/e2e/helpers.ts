@@ -59,3 +59,17 @@ export async function downloaded(worker: Worker) {
   await expect.poll(async () => !!(await find())).toBe(true);
   return (await find())!;
 }
+
+/** How many screenshots history holds. */
+export const savedCount = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('wheresnap');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const count = open.result.transaction('history').objectStore('history').count();
+          count.onsuccess = () => resolve(count.result);
+        };
+      }),
+  );

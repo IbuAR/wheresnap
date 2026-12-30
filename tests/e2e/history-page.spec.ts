@@ -1,6 +1,6 @@
 import { copied } from './editor';
 import { expect, openPage, test } from './fixtures';
-import { capture } from './helpers';
+import { capture, savedCount } from './helpers';
 
 test('history browse: off, empty, list, search and reopen', async ({ context, worker, extensionId }) => {
   const base = `chrome-extension://${extensionId}`;
@@ -10,10 +10,11 @@ test('history browse: off, empty, list, search and reopen', async ({ context, wo
   await history.getByRole('button', { name: 'Turn on history' }).click();
   await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
 
-  for (const name of ['basic.html', 'long.html']) {
+  for (const [saved, name] of ['basic.html', 'long.html'].entries()) {
     const page = await openPage(context, name);
     const result = await capture(context, worker, extensionId, page, 'visible');
     await copied(result);
+    await expect.poll(() => savedCount(result)).toBe(saved + 1);
     await result.close();
     await page.close();
   }
@@ -45,4 +46,36 @@ test('history browse: off, empty, list, search and reopen', async ({ context, wo
   // The bar is part of the stored image, so no second one is added.
   await expect(canvas).toHaveAttribute('data-page-top', '0');
   await expect(result.getByRole('button', { name: 'Copy', exact: true })).toBeEnabled();
+});
+
+test('history delete: one at once, all only after asking', async ({ context, worker, extensionId }) => {
+  const history = await context.newPage();
+  await history.goto(`chrome-extension://${extensionId}/history.html`);
+  await history.getByRole('button', { name: 'Turn on history' }).click();
+  for (const [saved, name] of ['basic.html', 'long.html', 'secret.html'].entries()) {
+    const page = await openPage(context, name);
+    const result = await capture(context, worker, extensionId, page, 'visible');
+    await copied(result);
+    await expect.poll(() => savedCount(result)).toBe(saved + 1);
+    await result.close();
+    await page.close();
+  }
+  await history.reload();
+  const items = history.getByRole('listitem');
+  await expect(items).toHaveCount(3);
+
+  await history.getByRole('button', { name: 'Delete Basic test page' }).click();
+  await expect(items).toHaveCount(2);
+
+  await history.getByRole('button', { name: 'Clear all' }).click();
+  const dialog = history.getByRole('dialog', { name: 'Delete all 2 screenshots?' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(items).toHaveCount(2);
+
+  await history.getByRole('button', { name: 'Clear all' }).click();
+  await dialog.getByRole('button', { name: 'Delete all' }).click();
+  await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
+  await history.reload();
+  await expect(history.getByRole('heading', { name: 'No screenshots yet' })).toBeVisible();
 });

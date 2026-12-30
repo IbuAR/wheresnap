@@ -19,6 +19,8 @@ export type HistoryItem = {
   height: number;
   dpr: number;
   address?: PdfAddress;
+  /** Where the bar is in the image; null if it has none. Items saved by earlier builds don't say. */
+  bar?: { x: number; y: number; width: number; height: number } | null;
   /** Bytes taken, set when saved. */
   size?: number;
 };

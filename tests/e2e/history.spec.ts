@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { copied, drag } from './editor';
 import { expect, openPage, test } from './fixtures';
-import { capture } from './helpers';
+import { capture, ready } from './helpers';
 
 /** What history holds, read straight from the database. */
 const stored = (page: Page) =>
@@ -84,4 +84,60 @@ test('history keep: a cover on the bar still counts after a crop', async ({ cont
   await copied(result);
   await expect.poll(async () => (await stored(result)).length).toBe(1);
   expect((await stored(result))[0]).toMatchObject({ title: '', url: 'http://localhost:4321' });
+});
+
+/** Keeps a copy of basic.html in history and reopens it from there. */
+async function reopened(context: import('@playwright/test').BrowserContext, worker: import('@playwright/test').Worker, extensionId: string, change?: 'legacy') {
+  await turnOnHistory(context, extensionId);
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  const barHeight = await result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => Number(c.dataset.pageTop));
+  await copied(result);
+  await expect.poll(async () => (await stored(result)).length).toBe(1);
+  const id = await result.evaluate(
+    (legacy) =>
+      new Promise<string>((resolve) => {
+        const open = indexedDB.open('wheresnap');
+        open.onsuccess = () => {
+          const store = open.result.transaction('history', 'readwrite').objectStore('history');
+          store.getAll().onsuccess = (e) => {
+            const item = (e.target as IDBRequest).result[0];
+            // As saved before the bar's position was kept.
+            if (legacy) delete item.bar;
+            store.put(item).onsuccess = () => resolve(item.id);
+          };
+        };
+      }),
+    change === 'legacy',
+  );
+  const saved = await context.newPage();
+  await saved.goto(`chrome-extension://${extensionId}/result.html?saved=${id}`);
+  await ready(saved);
+  return { saved, barHeight };
+}
+
+test('history keep: covering the bar of a reopened screenshot takes the title and address out', async ({ context, worker, extensionId }) => {
+  const { saved, barHeight } = await reopened(context, worker, extensionId);
+  await saved.getByRole('button', { name: 'Hide' }).click();
+  await drag(saved, [20, barHeight - 36], [320, barHeight - 20]);
+  await copied(saved);
+  await expect.poll(async () => (await stored(saved))[0]!.url).toBe('http://localhost:4321');
+  expect((await stored(saved))[0]!.title).toBe('');
+});
+
+test('history keep: a cover elsewhere leaves a reopened screenshot its title', async ({ context, worker, extensionId }) => {
+  const { saved, barHeight } = await reopened(context, worker, extensionId);
+  await saved.getByRole('button', { name: 'Hide' }).click();
+  await drag(saved, [20, barHeight + 20], [90, barHeight + 90]);
+  await copied(saved);
+  await expect.poll(async () => (await stored(saved))[0]!.hidden).toBeDefined();
+  expect((await stored(saved))[0]!.url).toBe('http://localhost:4321/basic.html');
+});
+
+test('history keep: an older item, with no record of its bar, is scrubbed by any cover', async ({ context, worker, extensionId }) => {
+  const { saved, barHeight } = await reopened(context, worker, extensionId, 'legacy');
+  await saved.getByRole('button', { name: 'Hide' }).click();
+  await drag(saved, [20, barHeight + 20], [90, barHeight + 90]);
+  await copied(saved);
+  await expect.poll(async () => (await stored(saved))[0]!.url).toBe('http://localhost:4321');
 });

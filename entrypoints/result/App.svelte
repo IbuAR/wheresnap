@@ -8,7 +8,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import { flatten } from '../../lib/editor/render';
   import { coverBoxes, placeOnBar } from '../../lib/editor/bar';
-  import { addMark, change, newHistory, overlaps, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
+  import { addMark, change, newHistory, clipped, overlaps, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
   import { keep } from '../../lib/store/keep';
   import { historyItem, type HistoryItem } from '../../lib/store/history';
@@ -33,7 +33,7 @@
   let canvas = $state() as HTMLCanvasElement;
   let ready = $state(false);
   let gone = $state(false);
-  let page = $state<Composed>({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
+  let page = $state.raw<Composed>({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
   let width = $state(0);
   let height = $state(0);
   let label = $state('');
@@ -53,6 +53,8 @@
   let shot = $state.raw<CaptureRecord>();
   let style: BarStyle;
   let info: BarInfo | null;
+  /** For a reopened screenshot, whose bar is part of the image. */
+  let savedItem: HistoryItem | undefined;
   let composing = $state(false);
   let cropDraft = $state.raw<Rect>({ x: 0, y: 0, width: 0, height: 0 });
   /** The crop being shown. While cropping, the whole page is shown so the area can grow again. */
@@ -64,7 +66,22 @@
   const image = () => flatten(canvas, history.present.marks, origin, dpr, shown, page.bar);
   const place = (mark: Mark) => placeOnBar(mark, page.bar, origin, shown);
   /** Whether any cover reaches the bar, which shows the title and address. */
-  const barCovered = $derived(history.present.marks.some((m) => m.type === 'hide' && m.onBar));
+  const barCovered = $derived.by(() => {
+    const covers = history.present.marks.filter((m) => m.type === 'hide');
+    if (!savedItem) return covers.some((m) => m.onBar);
+    const { bar } = savedItem;
+    // An older item doesn't say where its bar is, so any cover may be over it.
+    return bar === undefined ? covers.length > 0 : covers.some((m) => bar !== null && overlaps(m, bar));
+  });
+
+  /** Where the bar is in the image being saved. */
+  function barInImage() {
+    if (!savedItem) return page.bar?.area ?? null;
+    const { bar } = savedItem;
+    if (!bar || !shown) return bar;
+    const left = clipped(bar, shown);
+    return left.width && left.height ? { ...left, x: left.x - shown.x, y: left.y - shown.y } : null;
+  }
 
   /** Puts the finished image in history, if the user keeps one. */
   async function remember(final: HTMLCanvasElement, type: Settings['fileType']) {
@@ -79,6 +96,7 @@
         title: barCovered ? '' : title,
         url: barCovered ? new URL(url).origin : url,
         address: exportAddress,
+        bar: barInImage(),
       });
     } catch (error) {
       console.warn('Not saved to history', error);
@@ -206,6 +224,7 @@
 
   onMount(async () => {
     const saved = savedId ? await historyItem(savedId) : undefined;
+    savedItem = saved;
     const record = saved ? fromHistory(saved) : await getCapture(id);
     if (!record) {
       gone = true;

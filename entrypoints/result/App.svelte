@@ -6,8 +6,9 @@
   import { fileName } from '../../lib/export/filename';
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
-  import { clipped, flatten } from '../../lib/editor/render';
-  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
+  import { flatten } from '../../lib/editor/render';
+  import { coverBoxes, placeOnBar } from '../../lib/editor/bar';
+  import { addMark, change, newHistory, overlaps, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
   import { keep } from '../../lib/store/keep';
   import { historyItem, type HistoryItem } from '../../lib/store/history';
@@ -60,19 +61,10 @@
   /** Where the page's top-left (before any crop) is in the image, in CSS pixels. */
   const origin = $derived({ x: page.pageLeft / dpr - (shown?.x ?? 0), y: page.pageTop / dpr - (shown?.y ?? 0) });
   const size = $derived({ width, height });
-  const image = () => flatten(canvas, history.present.marks, origin, dpr, shown);
+  const image = () => flatten(canvas, history.present.marks, origin, dpr, shown, page.bar);
+  const place = (mark: Mark) => placeOnBar(mark, page.bar, origin, shown);
   /** Whether any cover reaches the bar, which shows the title and address. */
-  const barCovered = $derived.by(() => {
-    if (!info) return false;
-    const bar = { x: 0, y: page.pageTop ? 0 : page.pageHeight / dpr, width, height: height - page.pageHeight / dpr };
-    return history.present.marks.some((m) => m.type === 'hide' && overlaps(clipped(m, shown), bar));
-  });
-
-  function overlaps(mark: Rect, area: Rect) {
-    const x = origin.x + mark.x;
-    const y = origin.y + mark.y;
-    return x < area.x + area.width && x + mark.width > area.x && y < area.y + area.height && y + mark.height > area.y;
-  }
+  const barCovered = $derived(history.present.marks.some((m) => m.type === 'hide' && m.onBar));
 
   /** Puts the finished image in history, if the user keeps one. */
   async function remember(final: HTMLCanvasElement, type: Settings['fileType']) {
@@ -97,8 +89,11 @@
   /** The PDF writes the address as text too, so a cover over the bar's address must remove that. */
   const exportAddress = $derived.by(() => {
     if (!address) return undefined;
-    const field = address.field;
-    return history.present.marks.some((m) => m.type === 'hide' && overlaps(clipped(m, shown), field)) ? undefined : address;
+    const field = { ...address.field, x: address.field.x - origin.x, y: address.field.y - origin.y };
+    const hidden = history.present.marks.some(
+      (m) => m.type === 'hide' && (m.onBar?.parts.includes('address') || coverBoxes(m, shown, page.bar, origin).some((box) => overlaps(box, field))),
+    );
+    return hidden ? undefined : address;
   });
 
 
@@ -303,6 +298,8 @@
         {origin}
         {zoom}
         clip={shown}
+        bar={page.bar}
+        {place}
         base={canvas}
         {dpr}
         crop={tool === 'crop' ? cropDraft : null}
@@ -310,8 +307,8 @@
         oncrop={(rect) => (cropDraft = rect)}
         selected={selectedId}
         onselect={select}
-        onadd={(mark) => apply(addMark(history.present, mark))}
-        onedit={(mark) => apply(replaceMark(history.present, mark))}
+        onadd={(mark) => apply(addMark(history.present, place(mark)))}
+        onedit={(mark) => apply(replaceMark(history.present, place(mark)))}
         onremove={(id) => apply(removeMark(history.present, id))}
       />
     {/if}

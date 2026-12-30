@@ -92,3 +92,49 @@ test('hide over the address: the PDF leaves out its text and link', async ({ con
   const pdf = (await download(result, worker, 'PDF')).toString('latin1');
   expect(pdf).not.toContain('secret.html');
 });
+
+/** Crops the page to 400 × 200 from its top-left. */
+async function crop(result: Page) {
+  await result.getByRole('button', { name: 'Crop' }).click();
+  for (let i = 0; i < 3; i++) await result.getByRole('button', { name: 'Zoom out' }).click();
+  const width = await result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => Number(c.dataset.pageWidth));
+  const height = await result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => Number(c.dataset.pageHeight));
+  await drag(result, [width - 1, height - 1], [400, 200]);
+  await result.getByRole('button', { name: 'Apply crop' }).click();
+  await expect.poll(() => result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => Number(c.dataset.pageWidth))).toBeLessThan(410);
+}
+
+/** Colour of the solid cover. */
+const COVER = [20, 24, 27];
+
+for (const order of ['cover then crop', 'crop then cover'] as const) {
+  test(`hide on the bar, ${order}: the address stays covered in every output`, async ({ context, worker, extensionId }) => {
+    const page = await openPage(context, 'secret.html?token=abc123');
+    const result = await capture(context, worker, extensionId, page, 'visible');
+    const cover = async () => {
+      await result.getByRole('button', { name: 'Hide' }).click();
+      // Inside the address field, which ends 12px above the page.
+      await drag(result, [20, -36], [320, -20]);
+    };
+    if (order === 'cover then crop') {
+      await cover();
+      await crop(result);
+    } else {
+      await crop(result);
+      await cover();
+    }
+    // In the address field of the bar as it is now, left of where the cover ends.
+    expect((await copied(result, [[24, -28], [120, -28]])).at).toEqual([COVER, COVER]);
+    const pdf = (await download(result, worker, 'PDF')).toString('latin1');
+    expect(pdf).not.toContain('secret.html');
+    expect(pdf).not.toContain('abc123');
+
+    // Lifting the crop keeps the address covered too.
+    await result.getByRole('button', { name: 'Download', exact: true }).click();
+    if (order === 'cover then crop') {
+      await result.getByRole('button', { name: 'Undo' }).click();
+      await expect.poll(() => result.getByTestId('capture').evaluate((c: HTMLCanvasElement) => Number(c.dataset.pageWidth))).toBeGreaterThan(410);
+      expect((await copied(result, [[24, -28], [120, -28]])).at).toEqual([COVER, COVER]);
+    }
+  });
+}

@@ -10,7 +10,11 @@ export type Arrow = { id: string; type: 'arrow'; from: Point; to: Point; colour:
 /** x, y, width and height are the coloured box behind the words. */
 export type Text = { id: string; type: 'text'; text: string; colour: Colour; fontSize: number } & Rect;
 export type Highlight = { id: string; type: 'highlight'; colour: Colour } & Rect;
-export type Hide = { id: string; type: 'hide'; style: 'solid' | 'pixels' } & Rect;
+export type BarPart = 'title' | 'time' | 'address';
+/** Where the info bar and its texts are in a drawn image, in CSS pixels of the image. */
+export type BarAreas = Record<'area' | BarPart, Rect>;
+/** `onBar` is set on a cover over the bar: what it covered, and the crop it was drawn under. */
+export type Hide = { id: string; type: 'hide'; style: 'solid' | 'pixels'; onBar?: { parts: BarPart[]; crop: Rect | null } } & Rect;
 export type Mark = Arrow | Text | Highlight | Hide;
 
 export type Doc = { marks: Mark[]; crop: Rect | null };
@@ -60,3 +64,13 @@ export function hits(mark: Mark, p: Point, slack: number): boolean {
   const t = Math.max(0, Math.min(1, ((p.x - from.x) * dx + (p.y - from.y) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(p.x - from.x - t * dx, p.y - from.y - t * dy) <= Math.max(slack, mark.width / 2);
 }
+
+/** The part of a box a crop leaves in view. */
+export function clipped(box: Rect, clip: Rect | null): Rect {
+  if (!clip) return box;
+  const x = Math.max(box.x, clip.x);
+  const y = Math.max(box.y, clip.y);
+  return { x, y, width: Math.max(0, Math.min(box.x + box.width, clip.x + clip.width) - x), height: Math.max(0, Math.min(box.y + box.height, clip.y + clip.height) - y) };
+}
+
+export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;

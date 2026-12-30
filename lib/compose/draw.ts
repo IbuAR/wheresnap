@@ -1,3 +1,4 @@
+import type { BarAreas, BarPart } from '../editor/model';
 import type { PdfAddress } from '../export/pdf';
 import type { Shot } from '../types';
 import { COLORS } from './colors';
@@ -11,6 +12,8 @@ export type Composed = {
   pageHeight: number;
   /** Where the address was drawn, in CSS pixels of the whole image. */
   address?: PdfAddress;
+  /** Where the bar and its texts are, for covers over them. */
+  bar?: BarAreas;
 };
 
 export type BarStyle = { position: 'top' | 'bottom'; colour: 'light' | 'dark' };
@@ -58,7 +61,27 @@ export async function compose(shot: Shot, info: BarInfo | null, canvas: HTMLCanv
     bitmap.close();
   }
   ctx.restore();
-  return { ...page, address: bar && info ? addressOf(ctx, bar, info.url, atTop ? 0 : shot.height) : undefined };
+  if (!bar || !info) return page;
+  const top = atTop ? 0 : shot.height;
+  const area = { x: 0, y: top, width, height: barHeight };
+  return { ...page, address: addressOf(ctx, bar, info.url, top), bar: areasOf(ctx, bar, area) };
+}
+
+function areasOf(ctx: CanvasRenderingContext2D, bar: Bar, area: BarAreas['area']): BarAreas {
+  const around = (role: BarPart) => {
+    ctx.save();
+    ctx.font = FONTS[role];
+    const boxes = bar.texts.filter((t) => t.role === role).map((t) => {
+      const width = ctx.measureText(t.text).width;
+      return { left: t.align === 'right' ? t.x - width : t.x, right: t.align === 'right' ? t.x : t.x + width, top: t.y, bottom: t.y + t.lineHeight };
+    });
+    ctx.restore();
+    // A little over, for letters that reach past their measure.
+    const x = Math.min(...boxes.map((b) => b.left)) - 2;
+    const y = Math.min(...boxes.map((b) => b.top));
+    return { x, y: y + area.y, width: Math.max(...boxes.map((b) => b.right)) + 2 - x, height: Math.max(...boxes.map((b) => b.bottom)) - y };
+  };
+  return { area, title: around('title'), time: around('time'), address: { ...bar.field, y: bar.field.y + area.y } };
 }
 
 function addressOf(ctx: CanvasRenderingContext2D, bar: Bar, url: string, top: number): PdfAddress {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import Konva from 'konva';
   import { onMount, tick, untrack } from 'svelte';
-  import { boundsOf, hits, inside, moveMark, rectOf, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
+  import { boundsOf, hits, inside, moveMark, rectOf, reshape, type BarAreas, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
   import { covers } from '../../lib/editor/render';
   import { shapeFor, textBox } from '../../lib/editor/shapes';
   import { COLORS } from '../../lib/compose/colors';
@@ -18,6 +18,9 @@
     zoom: number;
     /** The crop in effect, which hides marks outside it. */
     clip: Rect | null;
+    /** The info bar in the image, and what a cover becomes when drawn or moved there. */
+    bar?: BarAreas;
+    place: (mark: Mark) => Mark;
     /** The composed image and its pixels per CSS pixel, which pixel covers are made from. */
     base: HTMLCanvasElement;
     dpr: number;
@@ -31,7 +34,7 @@
     onedit: (mark: Mark) => void;
     onremove: (id: string) => void;
   };
-  let { doc, tool, settings, selected, size, origin, zoom, clip, base, dpr, crop, bounds, oncrop, onselect, onadd, onedit, onremove }: Props = $props();
+  let { doc, tool, settings, selected, size, origin, zoom, clip, bar, place, base, dpr, crop, bounds, oncrop, onselect, onadd, onedit, onremove }: Props = $props();
 
   type Drag =
     | { kind: 'crop'; start: Point; handle?: { x: number; y: number }; box: Rect; mark?: undefined }
@@ -96,15 +99,18 @@
   /** Draws the marks, with the one being dragged in its new shape, and the handles of the chosen one. */
   function paint() {
     const moving = drag?.mark;
-    const marks = doc.marks.filter((m) => m.id !== editing?.mark.id).map((m) => (moving && m.id === moving.id ? moving : m));
-    if (drag?.kind === 'draw' && moving) marks.push(moving);
+    const marks = doc.marks.filter((m) => m.id !== editing?.mark.id).map((m) => (moving && m.id === moving.id ? place(moving) : m));
+    if (drag?.kind === 'draw' && moving) marks.push(place(moving));
     page.destroyChildren();
     const drawn = new Konva.Group(clip ? { clipX: clip.x, clipY: clip.y, clipWidth: clip.width, clipHeight: clip.height } : {});
     // Covers go underneath, as they do in the export.
-    for (const { patch, rect } of covers(base, marks, origin, dpr, clip)) {
-      drawn.add(new Konva.Image({ image: patch, x: rect.x / dpr - origin.x, y: rect.y / dpr - origin.y, width: rect.width / dpr, height: rect.height / dpr }));
+    // They reach the bar, which the clip would leave out.
+    const covered = new Konva.Group();
+    for (const { patch, rect } of covers(base, marks, origin, dpr, clip, bar)) {
+      covered.add(new Konva.Image({ image: patch, x: rect.x / dpr - origin.x, y: rect.y / dpr - origin.y, width: rect.width / dpr, height: rect.height / dpr }));
     }
     for (const mark of marks) if (mark.type !== 'hide') drawn.add(shapeFor(mark));
+    page.add(covered);
     page.add(drawn);
     if (crop) return paintCrop(crop);
     const mark = drag?.kind === 'draw' ? undefined : marks.find((m) => m.id === selected);
@@ -259,7 +265,7 @@
     const pixels = size.width * size.height * zoom * zoom;
     layer.getCanvas().setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, pixels))));
     page.position(origin);
-    void [doc, selected, editing, clip, crop, bounds, base, dpr];
+    void [doc, selected, editing, clip, bar, crop, bounds, base, dpr];
     paint();
   });
 

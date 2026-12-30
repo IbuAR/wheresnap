@@ -1,21 +1,14 @@
 import Konva from 'konva';
 import { coverPatch, pixelRect } from './cover';
-import type { Hide, Mark, Point, Rect } from './model';
+import { coverBoxes } from './bar';
+import type { BarAreas, Hide, Mark, Point, Rect } from './model';
 import { shapeFor } from './shapes';
 
-/** The part of a box a crop leaves in view. */
-export function clipped(box: Rect, clip: Rect | null): Rect {
-  if (!clip) return box;
-  const x = Math.max(box.x, clip.x);
-  const y = Math.max(box.y, clip.y);
-  return { x, y, width: Math.max(0, Math.min(box.x + box.width, clip.x + clip.width) - x), height: Math.max(0, Math.min(box.y + box.height, clip.y + clip.height) - y) };
-}
-
 /** Each cover as a patch of real pixels and where it goes in the image. */
-export function covers(base: HTMLCanvasElement, marks: Mark[], origin: Point, dpr: number, clip: Rect | null) {
+export function covers(base: HTMLCanvasElement, marks: Mark[], origin: Point, dpr: number, clip: Rect | null, bar?: BarAreas) {
   return marks
     .filter((m): m is Hide => m.type === 'hide')
-    .map((m) => ({ mark: m, rect: pixelRect(clipped(m, clip), origin, dpr, base.width, base.height) }))
+    .flatMap((m) => coverBoxes(m, clip, bar, origin).map((box) => ({ mark: m, rect: pixelRect(box, origin, dpr, base.width, base.height) })))
     .filter(({ rect }) => rect.width > 0 && rect.height > 0)
     .map(({ mark, rect }) => ({ patch: coverPatch(base, rect, mark.style, mark.id, dpr), rect }));
 }
@@ -25,13 +18,13 @@ export function covers(base: HTMLCanvasElement, marks: Mark[], origin: Point, dp
  * Covers are written first, straight over whole pixels, so no soft edge lets the original through.
  * `clip` keeps the marks of a cropped capture off the bar.
  */
-export function flatten(base: HTMLCanvasElement, marks: Mark[], origin: Point, dpr: number, clip: Rect | null = null): HTMLCanvasElement {
+export function flatten(base: HTMLCanvasElement, marks: Mark[], origin: Point, dpr: number, clip: Rect | null = null, bar?: BarAreas): HTMLCanvasElement {
   const out = document.createElement('canvas');
   out.width = base.width;
   out.height = base.height;
   const ctx = out.getContext('2d')!;
   ctx.drawImage(base, 0, 0);
-  for (const { patch, rect } of covers(base, marks, origin, dpr, clip)) ctx.drawImage(patch, rect.x, rect.y);
+  for (const { patch, rect } of covers(base, marks, origin, dpr, clip, bar)) ctx.drawImage(patch, rect.x, rect.y);
 
   const drawn = marks.filter((m) => m.type !== 'hide');
   if (!drawn.length) return out;

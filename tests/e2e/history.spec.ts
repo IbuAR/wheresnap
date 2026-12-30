@@ -70,3 +70,18 @@ test('history keep: only the final image, without the query or what was hidden',
   await expect.poll(async () => (await stored(result))[0]!.url).toBe('http://localhost:4321');
   expect((await stored(result))[0]!.title).toBe('');
 });
+
+test('history keep: a cover on the bar still counts after a crop', async ({ context, worker, extensionId }) => {
+  await turnOnHistory(context, extensionId);
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await result.getByRole('button', { name: 'Hide' }).click();
+  await drag(result, [20, -36], [320, -20]);
+  await result.getByRole('button', { name: 'Crop' }).click();
+  for (let i = 0; i < 3; i++) await result.getByRole('button', { name: 'Zoom out' }).click();
+  await drag(result, [1, 1], [100, 100]);
+  await result.getByRole('button', { name: 'Apply crop' }).click();
+  await copied(result);
+  await expect.poll(async () => (await stored(result)).length).toBe(1);
+  expect((await stored(result))[0]).toMatchObject({ title: '', url: 'http://localhost:4321' });
+});

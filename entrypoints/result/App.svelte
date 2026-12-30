@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { browser } from 'wxt/browser';
   import { copyImage } from '../../lib/export/copy';
   import DownloadPanel from './DownloadPanel.svelte';
@@ -7,7 +7,7 @@
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { flatten } from '../../lib/editor/render';
-  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark } from '../../lib/editor/model';
+  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark, type Rect } from '../../lib/editor/model';
   import { textBox } from '../../lib/editor/shapes';
   import Editor from './Editor.svelte';
   import Toolbar from './Toolbar.svelte';
@@ -15,7 +15,10 @@
   import Zoom from './Zoom.svelte';
   import type { Settings as ToolSettings, Tool } from './tools';
   import Brand from '../../lib/ui/Brand.svelte';
-  import { compose, type Composed } from '../../lib/compose/draw';
+  import { compose, type BarStyle, type Composed } from '../../lib/compose/draw';
+  import type { BarInfo } from '../../lib/compose/layout';
+  import { cropShot, snapCrop } from '../../lib/editor/crop';
+  import type { CaptureRecord } from '../../lib/types';
   import { getSettings, type Settings } from '../../lib/settings';
   import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
@@ -39,10 +42,55 @@
   let zoom = $state(1);
   let selectedId = $state<string | null>(null);
   const selected = $derived(history.present.marks.find((m) => m.id === selectedId));
-  /** Where the page's top-left is in the image, in CSS pixels. */
-  const origin = $derived({ x: page.pageLeft / dpr, y: page.pageTop / dpr });
+  let shot = $state.raw<CaptureRecord>();
+  let style: BarStyle;
+  let info: BarInfo | null;
+  let composing = $state(false);
+  let cropDraft = $state.raw<Rect>({ x: 0, y: 0, width: 0, height: 0 });
+  /** The crop being shown. While cropping, the whole page is shown so the area can grow again. */
+  const view = $derived(tool === 'crop' ? null : history.present.crop);
+  let shown = $state.raw<Rect | null>(null);
+  /** Where the page's top-left (before any crop) is in the image, in CSS pixels. */
+  const origin = $derived({ x: page.pageLeft / dpr - (shown?.x ?? 0), y: page.pageTop / dpr - (shown?.y ?? 0) });
   const size = $derived({ width, height });
-  const image = () => flatten(canvas, history.present.marks, origin, dpr);
+  const image = () => flatten(canvas, history.present.marks, origin, dpr, shown);
+
+  let latest = 0;
+  /** Draws the bar and the page, or the cropped part of it, at full resolution. */
+  async function draw(crop: Rect | null) {
+    const turn = ++latest;
+    composing = true;
+    const next = document.createElement('canvas');
+    const composed = await compose(crop ? cropShot(shot!, crop) : shot!, info, next, style);
+    // A newer crop may have been asked for while this one was being drawn.
+    if (turn !== latest) return;
+    canvas.width = next.width;
+    canvas.height = next.height;
+    canvas.getContext('2d')!.drawImage(next, 0, 0);
+    page = composed;
+    address = composed.address;
+    shown = crop;
+    width = canvas.width / dpr;
+    height = canvas.height / dpr;
+    composing = false;
+  }
+
+  $effect(() => {
+    const crop = view;
+    if (ready && JSON.stringify(crop) !== JSON.stringify(untrack(() => shown))) void draw(crop);
+  });
+
+  function chooseTool(next: Tool) {
+    if (next === 'crop') cropDraft = history.present.crop ?? { x: 0, y: 0, width: shot!.width, height: shot!.height };
+    tool = next;
+    selectedId = null;
+    notice = null;
+  }
+
+  function applyCrop() {
+    apply({ ...history.present, crop: snapCrop(cropDraft, shot!) });
+    tool = 'select';
+  }
 
   function apply(next: Doc) {
     notice = null;
@@ -55,7 +103,7 @@
   const remove = () => selected && apply(removeMark(history.present, selected.id));
 
   function setOptions({ colour, thickness, fontSize }: { colour?: Colour; thickness?: number; fontSize?: number }) {
-    if (colour && tool !== 'select') toolSettings.colours[tool] = colour;
+    if (colour && tool !== 'select' && tool !== 'crop') toolSettings.colours[tool] = colour;
     if (thickness) toolSettings.thickness = thickness;
     if (fontSize) toolSettings.fontSize = fontSize;
     // The chosen mark follows its options.
@@ -71,7 +119,9 @@
     if (e.key === 'Escape') {
       panel = false;
       selectedId = null;
+      if (tool === 'crop') chooseTool('select');
     }
+    if (e.key === 'Enter' && tool === 'crop' && !(e.target instanceof HTMLButtonElement)) applyCrop();
     if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) remove();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
       e.preventDefault();
@@ -103,14 +153,14 @@
     type = settings.fileType;
     pages = settings.pdfPages;
     dpr = record.dpr;
-    const info = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
-    page = await compose(record, settings.bar ? info : null, canvas, { position: settings.position, colour: settings.barColour });
-    width = canvas.width / record.dpr;
-    height = canvas.height / record.dpr;
+    const about = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
+    shot = record;
+    info = settings.bar ? about : null;
+    style = { position: settings.position, colour: settings.barColour };
+    await draw(null);
     // Shrunk to fit the window to begin with; never enlarged.
     zoom = Math.min(1, (window.innerWidth - 40) / width);
-    address = page.address;
-    label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
+    label = settings.bar ? `Screenshot of ${about.title}, ${about.url}, ${about.time}` : `Screenshot of ${about.title}`;
     name = fileName(settings.fileName, record);
     if (record.cut) notice = { kind: 'warning', text: 'This page is too tall to capture in full. The image stops before the end of the page.' };
     ready = true;
@@ -124,11 +174,7 @@
       {tool}
       canUndo={history.past.length > 0}
       canRedo={history.future.length > 0}
-      ontool={(t) => {
-        tool = t;
-        selectedId = null;
-        notice = null;
-      }}
+      ontool={chooseTool}
       onundo={() => (history = undo(history))}
       onredo={() => (history = redo(history))}
     />
@@ -157,17 +203,17 @@
         <!-- A message takes the options' place, so the image stays put. -->
         <div class="notice" style:width="{width * zoom}px"><Message kind={notice.kind}>{notice.text}</Message></div>
       {:else}
-        <ToolOptions {tool} settings={toolSettings} {selected} onchange={setOptions} ondelete={remove} />
+        <ToolOptions {tool} settings={toolSettings} {selected} onchange={setOptions} ondelete={remove} oncancel={() => chooseTool('select')} onapply={applyCrop} />
       {/if}
     </div>
     <Zoom {zoom} onchange={(z) => (zoom = z)} />
   {/if}
   <!-- Working on the image dismisses the message. -->
-  <div class="capture" hidden={gone} onpointerdown={() => (notice = null)}>
+  <div class="capture" role="presentation" hidden={gone} onpointerdown={() => (notice = null)}>
     <canvas
       bind:this={canvas}
       data-testid="capture"
-      data-ready={ready}
+      data-ready={ready && !composing}
       data-page-left={page.pageLeft}
       data-page-top={page.pageTop}
       data-page-width={page.pageWidth}
@@ -184,6 +230,10 @@
         {size}
         {origin}
         {zoom}
+        clip={shown}
+        crop={tool === 'crop' ? cropDraft : null}
+        bounds={{ x: 0, y: 0, width: shot!.width, height: shot!.height }}
+        oncrop={(rect) => (cropDraft = rect)}
         selected={selectedId}
         onselect={select}
         onadd={(mark) => apply(addMark(history.present, mark))}

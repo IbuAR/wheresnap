@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '../../lib/ui/Button.svelte';
   import Choice from '../../lib/ui/Choice.svelte';
   import Icon from '../../lib/ui/Icon.svelte';
   import type { Colour, Mark } from '../../lib/editor/model';
@@ -11,13 +12,15 @@
     selected: Mark | undefined;
     onchange: (patch: Patch) => void;
     ondelete: () => void;
+    oncancel: () => void;
+    onapply: () => void;
   };
-  let { tool, settings, selected, onchange, ondelete }: Props = $props();
+  let { tool, settings, selected, onchange, ondelete, oncancel, onapply }: Props = $props();
 
   const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text', highlight: 'Highlight' };
   /** With the select tool the options belong to the chosen mark; otherwise to the tool. */
   const about = $derived(tool === 'select' ? selected?.type : tool);
-  const colour = $derived(tool === 'select' ? selected?.colour : settings.colours[tool]);
+  const colour = $derived(tool === 'select' ? selected?.colour : tool === 'crop' ? undefined : settings.colours[tool]);
 
   const COLOURS: Colour[] = ['red', 'blue', 'green', 'yellow', 'black'];
   const THICKNESS = [
@@ -32,7 +35,13 @@
   ] as const;
 </script>
 
-{#if about}
+{#if tool === 'crop'}
+  <div class="options" role="group" aria-label="Tool options">
+    <span class="small muted">Drag the handles to crop</span>
+    <button type="button" class="cancel" onclick={oncancel}>Cancel</button>
+    <Button onclick={onapply}>Apply crop</Button>
+  </div>
+{:else if about}
   <div class="options" role="group" aria-label="Tool options">
     <span class="small muted">{tool === 'select' ? `${NAMES[selected!.type]} selected` : 'Colour'}</span>
     {#each COLOURS as c (c)}
@@ -63,6 +72,16 @@
     border: 1px solid var(--line);
     border-radius: var(--corner-panel);
     box-shadow: var(--shadow);
+  }
+  .cancel {
+    height: 40px;
+    padding: 0 12px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--corner-control);
+    color: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
   }
   .delete {
     display: flex;

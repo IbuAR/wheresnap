@@ -1,7 +1,7 @@
 <script lang="ts">
   import Konva from 'konva';
   import { onMount, tick, untrack } from 'svelte';
-  import { boundsOf, hits, moveMark, rectOf, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
+  import { boundsOf, hits, inside, moveMark, rectOf, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
   import { shapeFor, textBox } from '../../lib/editor/shapes';
   import { COLORS } from '../../lib/compose/colors';
   import type { Settings, Tool } from './tools';
@@ -15,14 +15,22 @@
     size: { width: number; height: number };
     origin: Point;
     zoom: number;
+    /** The crop in effect, which hides marks outside it. */
+    clip: Rect | null;
+    /** The crop being chosen, while the crop tool is in use. */
+    crop: Rect | null;
+    /** The whole page, which a crop can't leave. */
+    bounds: Rect;
+    oncrop: (rect: Rect) => void;
     onselect: (id: string | null) => void;
     onadd: (mark: Mark) => void;
     onedit: (mark: Mark) => void;
     onremove: (id: string) => void;
   };
-  let { doc, tool, settings, selected, size, origin, zoom, onselect, onadd, onedit, onremove }: Props = $props();
+  let { doc, tool, settings, selected, size, origin, zoom, clip, crop, bounds, oncrop, onselect, onadd, onedit, onremove }: Props = $props();
 
   type Drag =
+    | { kind: 'crop'; start: Point; handle?: { x: number; y: number }; box: Rect; mark?: undefined }
     | { kind: 'draw'; start: Point; mark?: Mark }
     | { kind: 'move'; start: Point; from: Mark; mark?: Mark }
     | { kind: 'resize'; handle: { x: number; y: number }; box: Rect; from: Mark; mark?: Mark };
@@ -84,18 +92,46 @@
     const marks = doc.marks.filter((m) => m.id !== editing?.mark.id).map((m) => (moving && m.id === moving.id ? moving : m));
     if (drag?.kind === 'draw' && moving) marks.push(moving);
     page.destroyChildren();
-    for (const mark of marks) page.add(shapeFor(mark));
+    const drawn = new Konva.Group(clip ? { clipX: clip.x, clipY: clip.y, clipWidth: clip.width, clipHeight: clip.height } : {});
+    for (const mark of marks) drawn.add(shapeFor(mark));
+    page.add(drawn);
+    if (crop) return paintCrop(crop);
     const mark = drag?.kind === 'draw' ? undefined : marks.find((m) => m.id === selected);
-    if (mark) {
-      const box = boundsOf(mark);
-      const line = { stroke: COLORS.primary, strokeWidth: 2 / zoom, listening: false };
-      page.add(new Konva.Rect({ ...box, ...line }));
-      const side = 8 / zoom;
-      for (const h of HANDLES) {
-        page.add(new Konva.Rect({ x: box.x + box.width * h.x - side / 2, y: box.y + box.height * h.y - side / 2, width: side, height: side, fill: '#ffffff', ...line }));
-      }
-    }
+    if (mark) paintHandles(boundsOf(mark));
     layer.batchDraw();
+  }
+
+  function paintHandles(box: Rect) {
+    const line = { stroke: COLORS.primary, strokeWidth: 2 / zoom, listening: false };
+    page.add(new Konva.Rect({ ...box, ...line }));
+    const side = 8 / zoom;
+    for (const h of HANDLES) {
+      page.add(new Konva.Rect({ x: box.x + box.width * h.x - side / 2, y: box.y + box.height * h.y - side / 2, width: side, height: side, fill: '#ffffff', ...line }));
+    }
+  }
+
+  /** Shades what will be cut away. */
+  function paintCrop(box: Rect) {
+    const shade = (x: number, y: number, width: number, height: number) => page.add(new Konva.Rect({ x, y, width, height, fill: '#14181b', opacity: 0.5 }));
+    const right = box.x + box.width;
+    const bottom = box.y + box.height;
+    shade(0, 0, bounds.width, box.y);
+    shade(0, bottom, bounds.width, bounds.height - bottom);
+    shade(0, box.y, box.x, box.height);
+    shade(right, box.y, bounds.width - right, box.height);
+    paintHandles(box);
+    layer.batchDraw();
+  }
+
+  const handleAt = (box: Rect, at: Point) => HANDLES.find((h) => Math.hypot(at.x - box.x - box.width * h.x, at.y - box.y - box.height * h.y) <= 8 / zoom);
+
+  /** The box after a handle is dragged to a point. */
+  function stretch(box: Rect, handle: { x: number; y: number }, at: Point): Rect {
+    const x0 = handle.x === 0 ? at.x : box.x;
+    const x1 = handle.x === 1 ? at.x : box.x + box.width;
+    const y0 = handle.y === 0 ? at.y : box.y;
+    const y1 = handle.y === 1 ? at.y : box.y + box.height;
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
 
   function press(e: { evt: Event }) {
@@ -105,10 +141,11 @@
       if (tool === 'text') return;
     }
     const at = pointer();
+    if (crop) return void (drag = { kind: 'crop', start: at, handle: handleAt(crop, at), box: crop });
     const current = chosen();
     if (current) {
       const box = boundsOf(current);
-      const handle = HANDLES.find((h) => Math.hypot(at.x - box.x - box.width * h.x, at.y - box.y - box.height * h.y) <= 8 / zoom);
+      const handle = handleAt(box, at);
       if (handle) return void (drag = { kind: 'resize', handle, box, from: current });
     }
     // Drawing tools move only the mark just drawn; the select tool picks up any of them.
@@ -133,18 +170,30 @@
   function move() {
     if (!drag) return;
     const at = pointer();
+    if (drag.kind === 'crop') {
+      const { handle, box, start } = drag;
+      let next: Rect;
+      if (handle) {
+        const s = stretch(box, handle, at);
+        next = rectOf(s, { x: s.x + s.width, y: s.y + s.height });
+      }
+      else if (inside(box, start)) next = { ...box, x: Math.max(0, Math.min(box.x + at.x - start.x, bounds.width - box.width)), y: Math.max(0, Math.min(box.y + at.y - start.y, bounds.height - box.height)) };
+      else next = rectOf(start, at);
+      const x = Math.max(0, next.x);
+      const y = Math.max(0, next.y);
+      const width = Math.min(bounds.width, next.x + next.width) - x;
+      const height = Math.min(bounds.height, next.y + next.height) - y;
+      // Small enough to be a slip of the hand is ignored.
+      if (width >= 16 && height >= 16) oncrop({ x, y, width, height });
+      return;
+    }
     if (drag.kind === 'draw') {
       const mark = newMark(drag.start, at);
       if (mark) drag.mark = { ...mark, id: drag.mark?.id ?? mark.id };
     } else if (drag.kind === 'move') {
       drag.mark = moveMark(drag.from, at.x - drag.start.x, at.y - drag.start.y);
     } else {
-      const { handle, box } = drag;
-      const x0 = handle.x === 0 ? at.x : box.x;
-      const x1 = handle.x === 1 ? at.x : box.x + box.width;
-      const y0 = handle.y === 0 ? at.y : box.y;
-      const y1 = handle.y === 1 ? at.y : box.y + box.height;
-      drag.mark = reshape(drag.from, box, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+      drag.mark = reshape(drag.from, drag.box, stretch(drag.box, drag.handle, at));
     }
     paint();
   }
@@ -161,7 +210,7 @@
         onadd(mark);
         onselect(mark.id);
       }
-    } else if (mark && done.kind !== 'draw' && JSON.stringify(mark) !== JSON.stringify(done.from)) {
+    } else if (mark && (done.kind === 'move' || done.kind === 'resize') && JSON.stringify(mark) !== JSON.stringify(done.from)) {
       onedit(mark);
     }
     paint();
@@ -198,7 +247,7 @@
     const pixels = size.width * size.height * zoom * zoom;
     layer.getCanvas().setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, pixels))));
     page.position(origin);
-    void [doc, selected, editing];
+    void [doc, selected, editing, clip, crop, bounds];
     paint();
   });
 

@@ -15,6 +15,7 @@
 
   const TOOLS: { id: Tool; label: string; icon: IconName }[] = [
     { id: 'select', label: 'Select', icon: 'select' },
+    { id: 'crop', label: 'Crop', icon: 'crop' },
     { id: 'arrow', label: 'Arrow', icon: 'arrow' },
     { id: 'text', label: 'Text', icon: 'text' },
     { id: 'highlight', label: 'Highlight', icon: 'highlight' },

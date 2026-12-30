@@ -5,5 +5,5 @@ process.env.TZ = 'Asia/Kolkata';
 
 export default defineConfig({
   plugins: [WxtVitest()],
-  test: { include: ['tests/*.test.ts'], setupFiles: ['fake-indexeddb/auto'] },
+  test: { include: ['tests/*.test.ts'], exclude: ['tests/*.build.test.ts'], setupFiles: ['fake-indexeddb/auto'] },
 });

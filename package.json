@@ -13,6 +13,7 @@
     "build:e2e": "WHERESNAP_E2E=1 wxt build",
     "build:e2e:firefox": "WHERESNAP_E2E=1 wxt build -b firefox --mv3",
     "test": "vitest run",
+    "test:manifest": "vitest run --config vitest.manifest.config.ts",
     "test:e2e": "pnpm build:e2e && playwright test",
     "test:firefox": "pnpm build:e2e:firefox && node tests/firefox/run.mjs",
     "lint": "eslint .",

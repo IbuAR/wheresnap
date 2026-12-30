@@ -1,9 +1,17 @@
+import type { PdfAddress } from '../export/pdf';
 import type { Shot } from '../types';
 import { COLORS } from './colors';
 import { FONTS, layoutBar, MIN_BAR_WIDTH, type Bar, type BarInfo } from './layout';
 
 /** Where the page region sits in the finished image, in image pixels. */
-export type Composed = { pageLeft: number; pageTop: number; pageWidth: number; pageHeight: number };
+export type Composed = {
+  pageLeft: number;
+  pageTop: number;
+  pageWidth: number;
+  pageHeight: number;
+  /** Where the address was drawn, in CSS pixels of the whole image. */
+  address?: PdfAddress;
+};
 
 export type BarStyle = { position: 'top' | 'bottom'; colour: 'light' | 'dark' };
 
@@ -50,7 +58,15 @@ export async function compose(shot: Shot, info: BarInfo | null, canvas: HTMLCanv
     bitmap.close();
   }
   ctx.restore();
-  return page;
+  return { ...page, address: bar && info ? addressOf(ctx, bar, info.url, atTop ? 0 : shot.height) : undefined };
+}
+
+function addressOf(ctx: CanvasRenderingContext2D, bar: Bar, url: string, top: number): PdfAddress {
+  ctx.save();
+  ctx.font = FONTS.address;
+  const lines = bar.texts.filter((t) => t.role === 'address').map((t) => ({ text: t.text, x: t.x, y: t.y + top, width: ctx.measureText(t.text).width }));
+  ctx.restore();
+  return { url, lines, field: { ...bar.field, y: bar.field.y + top } };
 }
 
 /** The bar on its own, drawn by the same code as the export. */

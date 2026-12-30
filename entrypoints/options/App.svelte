@@ -63,7 +63,7 @@
       <h2 class="heading" id="files">Files</h2>
       <div class="row">
         <span class="label">File type</span>
-        <Choice label="File type" value={settings.fileType} options={[{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }]} onchange={(fileType) => set({ fileType })} />
+        <Choice label="File type" value={settings.fileType} options={[{ value: 'png', label: 'PNG' }, { value: 'jpeg', label: 'JPEG' }, { value: 'pdf', label: 'PDF' }]} onchange={(fileType) => set({ fileType })} />
       </div>
     </section>
 

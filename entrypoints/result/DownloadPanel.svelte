@@ -5,19 +5,42 @@
   import { toBlob } from '../../lib/export/encode';
   import { EXTENSIONS, safeName } from '../../lib/export/filename';
   import Choice from '../../lib/ui/Choice.svelte';
+  import type { PdfAddress } from '../../lib/export/pdf';
   import type { Settings } from '../../lib/settings';
 
-  type Props = { canvas: HTMLCanvasElement; name: string; type: Settings['fileType'] };
-  let { canvas, name = $bindable(), type = $bindable() }: Props = $props();
+  type Props = {
+    canvas: HTMLCanvasElement;
+    name: string;
+    type: Settings['fileType'];
+    pages: Settings['pdfPages'];
+    address?: PdfAddress;
+    /** Image pixels per CSS pixel. */
+    dpr: number;
+  };
+  let { canvas, name = $bindable(), type = $bindable(), pages = $bindable(), address, dpr }: Props = $props();
   const TYPES = [
     { value: 'png', label: 'PNG' },
     { value: 'jpeg', label: 'JPEG' },
+    { value: 'pdf', label: 'PDF' },
   ] as const;
   const label = $derived(type.toUpperCase());
   let saved = $state('');
   let failed = $state(false);
 
-  const exportFile = () => (type === 'jpeg' ? toBlob(canvas, 'image/jpeg', 0.92) : toBlob(canvas));
+  const jpegOf = async (source: HTMLCanvasElement) => new Uint8Array(await (await toBlob(source, 'image/jpeg', 0.92)).arrayBuffer());
+
+  async function exportPdf(): Promise<Blob> {
+    // Loaded only when a PDF is wanted.
+    const { makePdf } = await import('../../lib/export/pdf');
+    const size = { width: canvas.width / dpr, height: canvas.height / dpr };
+    const file = await makePdf([{ jpeg: await jpegOf(canvas), ...size }], address);
+    return new Blob([file], { type: 'application/pdf' });
+  }
+
+  function exportFile(): Promise<Blob> {
+    if (type === 'pdf') return exportPdf();
+    return type === 'jpeg' ? toBlob(canvas, 'image/jpeg', 0.92) : toBlob(canvas);
+  }
 
   async function download() {
     failed = false;

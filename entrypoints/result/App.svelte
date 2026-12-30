@@ -7,7 +7,7 @@
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
-  import { compose } from '../../lib/compose/draw';
+  import { compose, type Composed } from '../../lib/compose/draw';
   import { getSettings, type Settings } from '../../lib/settings';
   import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
@@ -16,7 +16,7 @@
   let canvas = $state() as HTMLCanvasElement;
   let ready = $state(false);
   let gone = $state(false);
-  let page = $state({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
+  let page = $state<Composed>({ pageLeft: 0, pageTop: 0, pageWidth: 0, pageHeight: 0 });
   let width = $state(0);
   let label = $state('');
 
@@ -25,6 +25,9 @@
   let panel = $state(false);
   let name = $state('');
   let type = $state<Settings['fileType']>('png');
+  let pages = $state<Settings['pdfPages']>('long');
+  let dpr = $state(1);
+  let address = $state.raw<Composed['address']>();
 
   async function copy() {
     notice = null;
@@ -43,10 +46,13 @@
       return;
     }
     const settings = await getSettings();
-    type = settings.fileType === 'pdf' ? 'png' : settings.fileType;
+    type = settings.fileType;
+    pages = settings.pdfPages;
+    dpr = record.dpr;
     const info = { title: record.title, url: record.url, time: formatTime(record.time, settings.time) };
     page = await compose(record, settings.bar ? info : null, canvas, { position: settings.position, colour: settings.barColour });
     width = canvas.width / record.dpr;
+    address = page.address;
     label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
     name = defaultName(record.url, record.time);
     if (record.cut) notice = { kind: 'warning', text: 'This page is too tall to capture in full. The image stops before the end of the page.' };
@@ -65,7 +71,7 @@
 </header>
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (panel = false)} />
 {#if panel}
-  <DownloadPanel {canvas} bind:name bind:type />
+  <DownloadPanel {canvas} bind:name bind:type bind:pages {address} {dpr} />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}

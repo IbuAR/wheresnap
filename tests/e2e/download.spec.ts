@@ -55,3 +55,17 @@ test('jpeg: saves a valid JPEG, and the type set in Options is preselected', asy
   const item = await downloaded(worker);
   expect([...readFileSync(item.filename).subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
 });
+
+test('pdf: one page with the address as selectable text and a link', async ({ context, worker, extensionId }) => {
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await result.getByRole('button', { name: 'PDF', exact: true }).click();
+  await result.getByRole('button', { name: 'Download PDF' }).click();
+  await expect(result.getByRole('status')).toContainText('.pdf');
+  const pdf = readFileSync((await downloaded(worker)).filename).toString('latin1');
+  expect(pdf.slice(0, 5)).toBe('%PDF-');
+  expect(pdf).toContain('(http://localhost:4321/basic.html) Tj');
+  expect(pdf).toContain('/URI (http://localhost:4321/basic.html)');
+  expect(pdf.match(/\/MediaBox/g)).toHaveLength(1);
+});

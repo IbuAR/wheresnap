@@ -26,6 +26,12 @@ export function shapeFor(mark: Mark): Konva.Group {
     group.add(new Konva.Text({ x: x + pad.x, y: y + pad.y, text: mark.text, ...lettering(fontSize), fill: mark.colour === 'yellow' ? COLORS['mark-black'] : '#ffffff' }));
     return group;
   }
+  if (mark.type === 'highlight') {
+    const { x, y, width, height } = mark;
+    // See-through, so what is underneath can still be read.
+    group.add(new Konva.Rect({ x, y, width, height, fill: inkOf(mark.colour), opacity: 0.4 }));
+    return group;
+  }
   const { from, to, width } = mark;
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const head = 8 + width * 2;

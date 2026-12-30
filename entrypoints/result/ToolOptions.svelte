@@ -14,7 +14,7 @@
   };
   let { tool, settings, selected, onchange, ondelete }: Props = $props();
 
-  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text' };
+  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text', highlight: 'Highlight' };
   /** With the select tool the options belong to the chosen mark; otherwise to the tool. */
   const about = $derived(tool === 'select' ? selected?.type : tool);
   const colour = $derived(tool === 'select' ? selected?.colour : settings.colours[tool]);

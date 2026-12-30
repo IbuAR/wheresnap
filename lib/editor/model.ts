@@ -9,7 +9,8 @@ export type Colour = 'red' | 'blue' | 'green' | 'yellow' | 'black';
 export type Arrow = { id: string; type: 'arrow'; from: Point; to: Point; colour: Colour; width: number };
 /** x, y, width and height are the coloured box behind the words. */
 export type Text = { id: string; type: 'text'; text: string; colour: Colour; fontSize: number } & Rect;
-export type Mark = Arrow | Text;
+export type Highlight = { id: string; type: 'highlight'; colour: Colour } & Rect;
+export type Mark = Arrow | Text | Highlight;
 
 export type Doc = { marks: Mark[]; crop: Rect | null };
 export type History = { past: Doc[]; present: Doc; future: Doc[] };
@@ -38,6 +39,7 @@ export function reshape(mark: Mark, from: Rect, to: Rect): Mark {
     const map = (p: Point) => ({ x: along(p.x, from.x, from.width, to.x, to.width), y: along(p.y, from.y, from.height, to.y, to.height) });
     return { ...mark, from: map(mark.from), to: map(mark.to) };
   }
+  if (mark.type !== 'text') return { ...mark, ...rectOf(to, { x: to.x + to.width, y: to.y + to.height }) };
   // Letters aren't stretched: the box keeps its shape and follows the dragged height.
   const scale = from.height ? Math.max(0.2, Math.abs(to.height) / from.height) : 1;
   return { ...mark, x: to.x, y: to.y, width: from.width * scale, height: from.height * scale, fontSize: mark.fontSize * scale };

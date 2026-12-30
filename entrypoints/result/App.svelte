@@ -35,7 +35,7 @@
   let dpr = $state(1);
   let history = $state.raw(newHistory());
   let tool = $state<Tool>('select');
-  let toolSettings = $state<ToolSettings>({ colours: { arrow: 'red', text: 'red' }, thickness: 4, fontSize: 14 });
+  let toolSettings = $state<ToolSettings>({ colours: { arrow: 'red', text: 'red', highlight: 'yellow' }, thickness: 4, fontSize: 14 });
   let zoom = $state(1);
   let selectedId = $state<string | null>(null);
   const selected = $derived(history.present.marks.find((m) => m.id === selectedId));

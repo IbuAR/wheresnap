@@ -1,7 +1,7 @@
 <script lang="ts">
   import Konva from 'konva';
   import { onMount, tick, untrack } from 'svelte';
-  import { boundsOf, hits, moveMark, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
+  import { boundsOf, hits, moveMark, rectOf, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
   import { shapeFor, textBox } from '../../lib/editor/shapes';
   import { COLORS } from '../../lib/compose/colors';
   import type { Settings, Tool } from './tools';
@@ -49,8 +49,11 @@
 
   const chosen = () => doc.marks.find((m) => m.id === selected);
 
-  const newMark = (from: Point, to: Point): Mark | undefined =>
-    tool === 'arrow' ? { id: crypto.randomUUID(), type: 'arrow', from, to, colour: settings.colours.arrow, width: settings.thickness } : undefined;
+  function newMark(from: Point, to: Point): Mark | undefined {
+    const id = crypto.randomUUID();
+    if (tool === 'arrow') return { id, type: 'arrow', from, to, colour: settings.colours.arrow, width: settings.thickness };
+    if (tool === 'highlight') return { id, type: 'highlight', colour: settings.colours.highlight, ...rectOf(from, to) };
+  }
 
   async function type(mark: Text, isNew: boolean) {
     editing = { mark, isNew };

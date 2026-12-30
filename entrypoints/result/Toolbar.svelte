@@ -17,6 +17,7 @@
     { id: 'select', label: 'Select', icon: 'select' },
     { id: 'arrow', label: 'Arrow', icon: 'arrow' },
     { id: 'text', label: 'Text', icon: 'text' },
+    { id: 'highlight', label: 'Highlight', icon: 'highlight' },
   ];
 </script>
 

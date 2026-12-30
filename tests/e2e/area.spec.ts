@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { expect, openPage, openPopup, test } from './fixtures';
-import { imageInfo, MODES, pixel, ready } from './helpers';
+import { capture, imageInfo, MODES, pixel, ready } from './helpers';
 
 async function startArea(context: BrowserContext, worker: Worker, extensionId: string, page: Page) {
   const popup = await openPopup(context, worker, extensionId, page);
@@ -41,3 +41,13 @@ test('area: Esc cancels and opens no tab', async ({ context, worker, extensionId
   await page.waitForTimeout(500);
   expect(context.pages().filter((p) => p.url().includes('result.html'))).toHaveLength(0);
 });
+
+for (const mode of ['visible', 'full'] as const) {
+  test(`area: an open selection layer is not in a ${mode} capture`, async ({ context, worker, extensionId }) => {
+    const page = await openPage(context, 'basic.html');
+    await startArea(context, worker, extensionId, page);
+    const result = await capture(context, worker, extensionId, page, mode);
+    expect(await pixel(result, 300, 300)).toEqual([255, 255, 255]); // no tint
+    await expect(page.locator('wheresnap-overlay')).not.toBeAttached();
+  });
+}

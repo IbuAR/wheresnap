@@ -14,6 +14,11 @@ export function cropShot(blob: Blob, rect: Rect, dpr: number): Shot {
   return { parts: [{ blob, x: -rect.x, y: -rect.y }], width: rect.width, height: rect.height, dpr, cut: false };
 }
 
+/** Runs in the page. Takes an unfinished selection layer off before anything else is captured. */
+export function removeOverlay() {
+  document.querySelector('wheresnap-overlay')?.dispatchEvent(new Event('wheresnap-remove'));
+}
+
 /**
  * Runs in the page, so it must not use anything outside itself. Draws the selection layer and,
  * once it is gone from the screen, tells the background what was dragged.

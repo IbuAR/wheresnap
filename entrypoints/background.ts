@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { browserApi, type Tab } from '../lib/capture/api';
 import { capture } from '../lib/capture';
-import { cropShot, rectFrom, selectionOverlay } from '../lib/capture/area';
+import { cropShot, rectFrom, removeOverlay, selectionOverlay } from '../lib/capture/area';
 import { isBlocked, PageChanged, type FailReason } from '../lib/capture/errors';
 import { getJob, setJob } from '../lib/capture/job';
 import { Cancelled } from '../lib/capture/scroll-stitch';
@@ -48,6 +48,7 @@ async function start(mode: CaptureMode, tabId?: number) {
   await guard(tab, async () => {
     // The selection layer answers with an 'area' message once the user has dragged.
     if (mode === 'area') return void (await browserApi.run(tab.id, selectionOverlay, [COLORS['bar-dark-bg']]));
+    await browserApi.run(tab.id, removeOverlay, []);
     const time = Date.now();
     running = true;
     cancelled = false;

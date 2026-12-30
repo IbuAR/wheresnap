@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { browserApi, type Tab } from '../lib/capture/api';
 import { capture } from '../lib/capture';
-import { putCapture } from '../lib/store/temporary';
+import { forgetTab, purgeCaptures, putCapture } from '../lib/store/temporary';
 import type { CaptureMode, Message } from '../lib/types';
 
 /** Coordinates only; keeps no state in memory because the browser may stop it at any time. */
@@ -9,6 +9,8 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message: Message) => {
     if (message.type === 'capture') void start(message.mode, message.tabId);
   });
+  browser.tabs.onRemoved.addListener((tabId) => void forgetTab(tabId));
+  browser.runtime.onStartup.addListener(() => void purgeCaptures());
 });
 
 async function findTab(tabId?: number): Promise<Tab> {

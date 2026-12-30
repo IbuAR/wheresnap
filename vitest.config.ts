@@ -1,3 +1,7 @@
 import { defineConfig } from 'vitest/config';
+import { WxtVitest } from 'wxt/testing/vitest-plugin';
 
-export default defineConfig({ test: { include: ['tests/*.test.ts'] } });
+export default defineConfig({
+  plugins: [WxtVitest()],
+  test: { include: ['tests/*.test.ts'], setupFiles: ['fake-indexeddb/auto'] },
+});

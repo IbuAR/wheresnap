@@ -8,6 +8,7 @@
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
   import { compose } from '../../lib/compose/draw';
+  import { getSettings } from '../../lib/settings';
   import { formatTime } from '../../lib/compose/layout';
   import { getCapture } from '../../lib/store/temporary';
 
@@ -41,9 +42,10 @@
       return;
     }
     const info = { title: record.title, url: record.url, time: formatTime(record.time) };
-    page = await compose(record, info, canvas);
+    const settings = await getSettings();
+    page = await compose(record, settings.bar ? info : null, canvas);
     width = canvas.width / record.dpr;
-    label = `Screenshot of ${info.title}, ${info.url}, ${info.time}`;
+    label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
     name = defaultName(record.url, record.time);
     if (record.cut) notice = { kind: 'warning', text: 'This page is too tall to capture in full. The image stops before the end of the page.' };
     ready = true;

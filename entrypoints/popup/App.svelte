@@ -1,5 +1,8 @@
 <script lang="ts">
   import { browser } from 'wxt/browser';
+  import Toggle from '../../lib/ui/Toggle.svelte';
+  import { formatTime } from '../../lib/compose/layout';
+  import { getSettings, updateSettings, type Settings } from '../../lib/settings';
   import Icon from '../../lib/ui/Icon.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
   import Notice from '../../lib/ui/Message.svelte';
@@ -19,6 +22,8 @@
 
   let blocked = $state(false);
   let failure = $state('');
+  let settings = $state<Settings>();
+  let preview = $state<{ title: string; address: string; time: string }>();
   let progress = $state<{ done: number; total: number } | null>(null);
   let currentTab: number | undefined;
 
@@ -27,6 +32,8 @@
     blocked = isBlocked(tab?.url);
     if (blocked) failure = FAILURES.blocked;
     currentTab = tab?.id;
+    settings = await getSettings();
+    preview = { title: tab?.title ?? '', address: (tab?.url ?? '').replace(/^https?:\/\//, ''), time: formatTime(Date.now()) };
     await show(await getJob(), true);
   }
   async function show(job: Job | undefined, opening = false) {
@@ -45,6 +52,8 @@
   // Whatever the user has set, not the suggested keys.
   let keys = $state<Record<string, string>>({});
   void browser.commands.getAll().then((all) => (keys = Object.fromEntries(all.map((c) => [c.name, c.shortcut ?? '']))));
+
+  const toggleBar = async (bar: boolean) => (settings = await updateSettings({ bar }));
 
   const cancel = () => browser.runtime.sendMessage({ type: 'cancel' } satisfies Message);
 
@@ -81,6 +90,19 @@
       </button>
     {/each}
   </div>
+    {#if settings && !blocked}
+      <div class="bar-setting">
+        <span class="label">Info bar</span>
+        <Toggle checked={settings.bar} label="Info bar" onchange={toggleBar} />
+      </div>
+      {#if settings.bar && preview}
+        <div class={['preview', settings.barColour]} data-testid="bar-preview">
+          <p class="label">{preview.title}</p>
+          <p class="address small">{preview.address}</p>
+          <p class="small">{preview.time}</p>
+        </div>
+      {/if}
+    {/if}
   {/if}
 </main>
 
@@ -117,6 +139,38 @@
   progress::-webkit-progress-bar { background: var(--line); }
   progress::-webkit-progress-value { background: var(--primary); }
   progress::-moz-progress-bar { background: var(--primary); }
+  .bar-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 8px 0;
+    border-top: 1px solid var(--line);
+  }
+  .preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--corner-control);
+    background: var(--bar-light-bg);
+    color: var(--bar-light-ink);
+  }
+  .address {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--bar-light-field);
+  }
+  .dark {
+    background: var(--bar-dark-bg);
+    color: var(--bar-dark-ink);
+  }
+  .dark .address {
+    background: var(--bar-dark-field);
+    color: var(--bar-dark-field-ink);
+  }
   .modes {
     display: flex;
     flex-direction: column;

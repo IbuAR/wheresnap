@@ -11,7 +11,7 @@
 
   type Props = {
     /** The image with everything done to it. */
-    image: () => HTMLCanvasElement;
+    image: () => Promise<HTMLCanvasElement>;
     name: string;
     type: Settings['fileType'];
     pages: Settings['pdfPages'];
@@ -39,7 +39,7 @@
   const jpegOf = async (source: HTMLCanvasElement) => new Uint8Array(await (await toBlob(source, 'image/jpeg', 0.92)).arrayBuffer());
 
   async function exportPdf(): Promise<Blob> {
-    const canvas = image();
+    const canvas = await image();
     // Loaded only when a PDF is wanted.
     const { a4Slices, makePdf } = await import('../../lib/export/pdf');
     const size = { width: canvas.width / dpr, height: canvas.height / dpr };
@@ -66,9 +66,9 @@
     return new Blob([file], { type: 'application/pdf' });
   }
 
-  function exportFile(): Promise<Blob> {
+  async function exportFile(): Promise<Blob> {
     if (type === 'pdf') return exportPdf();
-    return type === 'jpeg' ? toBlob(image(), 'image/jpeg', 0.92) : toBlob(image());
+    return type === 'jpeg' ? toBlob(await image(), 'image/jpeg', 0.92) : toBlob(await image());
   }
 
   async function copyFingerprint() {

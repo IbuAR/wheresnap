@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { copied, drag } from './editor';
 import { expect, openPage, test } from './fixtures';
 import { capture } from './helpers';
@@ -35,4 +36,30 @@ test('crop: only the chosen area and the bar are exported, marks stay put, and i
   await result.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await size()).width).toBe(full.width);
   expect((await copied(result, [[250, 180], [300, 280]])).at).toEqual([GREEN, RED]);
+});
+
+test('crop: Copy and Download keep the applied crop while the crop tool is open', async ({ context, worker, extensionId }) => {
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  const canvas = result.getByTestId('capture');
+  const width = () => canvas.evaluate((c: HTMLCanvasElement) => c.width);
+  const full = await width();
+  const openCrop = () => result.getByRole('button', { name: 'Crop' }).click();
+  await openCrop();
+  for (let i = 0; i < 3; i++) await result.getByRole('button', { name: 'Zoom out' }).click();
+  await drag(result, [full - 1, 1], [400, 1]); // top-right handle
+  await result.getByRole('button', { name: 'Apply crop' }).click();
+  await expect.poll(width).toBeLessThan(full);
+  const cropped = await width();
+
+  await openCrop();
+  await expect.poll(width).toBe(full); // the whole page, to crop from
+  expect((await copied(result)).width).toBe(cropped);
+
+  await openCrop();
+  await expect.poll(width).toBe(full);
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  const file = result.waitForEvent('download');
+  await result.getByRole('button', { name: 'Download PNG' }).click();
+  expect(readFileSync(await (await file).path()).readUInt32BE(16)).toBe(cropped);
 });

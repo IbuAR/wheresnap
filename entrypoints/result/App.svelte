@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { browser } from 'wxt/browser';
   import { copyImage } from '../../lib/export/copy';
   import DownloadPanel from './DownloadPanel.svelte';
@@ -116,9 +116,12 @@
 
 
   let latest = 0;
+  /** The crop last asked for, which may still be being drawn. */
+  let requested: Rect | null = null;
   /** Draws the bar and the page, or the cropped part of it, at full resolution. */
   async function draw(crop: Rect | null) {
     const turn = ++latest;
+    requested = crop;
     composing = true;
     const next = document.createElement('canvas');
     const composed = await compose(crop ? cropShot(shot!, crop) : shot!, info, next, style);
@@ -137,8 +140,16 @@
 
   $effect(() => {
     const crop = view;
-    if (ready && JSON.stringify(crop) !== JSON.stringify(untrack(() => shown))) void draw(crop);
+    if (ready && JSON.stringify(crop) !== JSON.stringify(requested)) void draw(crop);
   });
+
+  /** The image to export, once it shows the applied crop: leaves the crop tool, which shows the whole page. */
+  async function finished() {
+    if (tool === 'crop') chooseTool('select');
+    await tick();
+    while (composing) await new Promise((resolve) => setTimeout(resolve, 20));
+    return image();
+  }
 
   function chooseTool(next: Tool) {
     if (next === 'crop') cropDraft = history.present.crop ?? { x: 0, y: 0, width: shot!.width, height: shot!.height };
@@ -200,7 +211,7 @@
     notice = null;
     let final: HTMLCanvasElement | undefined;
     try {
-      await copyImage(() => (final = image()));
+      await copyImage(async () => (final = await finished()));
       notice = { kind: 'success', text: 'Copied. Paste it into your bug report or message.' };
     } catch {
       notice = { kind: 'error', text: 'The image couldn’t be copied. Download it instead.' };
@@ -273,7 +284,7 @@
 </header>
 <svelte:window {onkeydown} />
 {#if panel}
-  <DownloadPanel {image} bind:name bind:type bind:pages address={exportAddress} {dpr} onsaved={(saved) => remember(image(), saved)} />
+  <DownloadPanel image={finished} bind:name bind:type bind:pages address={exportAddress} {dpr} onsaved={async (saved) => remember(await finished(), saved)} />
 {/if}
 <main class={{ centre: gone }}>
   {#if gone}

@@ -16,6 +16,13 @@ describe('file names', () => {
     expect(safeName('x'.repeat(400))).toHaveLength(180);
     expect(safeName(' / ')).toBe('screenshot');
   });
+
+  it('drop the invisible and leading characters that downloads refuse', () => {
+    expect(safeName('~a\u200Db\u200Ec\u0085d\uFFFFe')).toBe('abcde');
+    expect(safeName('👩\u200D💻 notes')).toBe('👩💻 notes');
+    // Never half a character at the cut.
+    expect(safeName('x'.repeat(179) + '😀y')).toBe('x'.repeat(179) + '😀');
+  });
 });
 
 describe('file name pattern', () => {

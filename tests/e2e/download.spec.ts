@@ -62,3 +62,14 @@ test('a4: the image is spread over A4 pages', async ({ context, worker, extensio
   expect(boxes).toHaveLength(Math.ceil(height! / Math.floor((width! * 841.89) / 595.28)));
   expect(new Set(boxes)).toEqual(new Set(['595x842']));
 });
+
+test('download: a name with characters the browser refuses still saves', async ({ context, worker, extensionId }) => {
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await result.getByLabel('File name').fill('~a\u200Db\u200Ec');
+  await recordDownloads(result);
+  await result.getByRole('button', { name: 'Download PNG' }).click();
+  await expect(result.getByRole('status')).toContainText('Downloaded abc.png');
+  expect(await requested(result)).toEqual(['abc.png']);
+});

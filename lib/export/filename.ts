@@ -17,10 +17,12 @@ export function stamp(ms: number) {
 
 /** A name without the extension that is legal on Windows, macOS and Linux. */
 export function safeName(name: string): string {
-  const clean = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '-')
-    .slice(0, 180)
-    .replace(/^[\s.-]+|[\s.-]+$/g, '');
+  const legal = name
+    // Downloads refuse invisible characters: joiners, direction marks, controls and non-characters.
+    .replace(/[\p{Cf}\p{Noncharacter_Code_Point}]|[\u0080-\u009f]/gu, '')
+    .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, '-');
+  // By whole characters, so none is cut in half.
+  const clean = Array.from(legal).slice(0, 180).join('').replace(/^[\s.~-]+|[\s.-]+$/g, '');
   if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean)) return `${clean}_`;
   return clean || 'screenshot';
 }

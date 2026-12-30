@@ -7,6 +7,8 @@ export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
   outDir: e2e ? '.output-e2e' : '.output',
   manifestVersion: 3,
+  // What Mozilla's reviewers need to rebuild the add-on, and nothing else.
+  zip: { excludeSources: ['design/**', 'prototypes/**', 'docs/**', 'test-results/**'] },
   vite: () => ({
     resolve: {
       // Optional jsPDF features we don't use; bundling them would add weight and remote-code checks.

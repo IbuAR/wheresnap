@@ -4,25 +4,31 @@
   import type { Colour, Mark } from '../../lib/editor/model';
   import type { Settings, Tool } from './tools';
 
+  type Patch = { colour?: Colour; thickness?: number; fontSize?: number };
   type Props = {
     tool: Tool;
     settings: Settings;
     selected: Mark | undefined;
-    onchange: (patch: Partial<Settings>) => void;
+    onchange: (patch: Patch) => void;
     ondelete: () => void;
   };
   let { tool, settings, selected, onchange, ondelete }: Props = $props();
 
-  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow' };
+  const NAMES: Record<Mark['type'], string> = { arrow: 'Arrow', text: 'Text' };
   /** With the select tool the options belong to the chosen mark; otherwise to the tool. */
   const about = $derived(tool === 'select' ? selected?.type : tool);
-  const colour = $derived(tool === 'select' ? selected?.colour : settings.colour);
+  const colour = $derived(tool === 'select' ? selected?.colour : settings.colours[tool]);
 
   const COLOURS: Colour[] = ['red', 'blue', 'green', 'yellow', 'black'];
   const THICKNESS = [
     { value: '2', label: 'Thin' },
     { value: '4', label: 'Medium' },
     { value: '7', label: 'Thick' },
+  ] as const;
+  const SIZES = [
+    { value: '12', label: 'Small' },
+    { value: '14', label: 'Medium' },
+    { value: '20', label: 'Large' },
   ] as const;
 </script>
 
@@ -35,6 +41,10 @@
     {#if tool === 'arrow'}
       <span class="small muted">Thickness</span>
       <Choice label="Thickness" value={String(settings.thickness)} options={THICKNESS} onchange={(v) => onchange({ thickness: Number(v) })} />
+    {/if}
+    {#if tool === 'text'}
+      <span class="small muted">Size</span>
+      <Choice label="Size" value={String(settings.fontSize)} options={SIZES} onchange={(v) => onchange({ fontSize: Number(v) })} />
     {/if}
     {#if tool === 'select'}
       <button type="button" class="delete" onclick={ondelete}><Icon name="trash" size={18} />Delete</button>

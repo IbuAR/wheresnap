@@ -1,8 +1,8 @@
 <script lang="ts">
   import Konva from 'konva';
-  import { onMount } from 'svelte';
-  import { boundsOf, hits, moveMark, reshape, type Doc, type Mark, type Point, type Rect } from '../../lib/editor/model';
-  import { shapeFor } from '../../lib/editor/shapes';
+  import { onMount, tick, untrack } from 'svelte';
+  import { boundsOf, hits, moveMark, reshape, type Doc, type Mark, type Point, type Rect, type Text } from '../../lib/editor/model';
+  import { shapeFor, textBox } from '../../lib/editor/shapes';
   import { COLORS } from '../../lib/compose/colors';
   import type { Settings, Tool } from './tools';
 
@@ -18,8 +18,9 @@
     onselect: (id: string | null) => void;
     onadd: (mark: Mark) => void;
     onedit: (mark: Mark) => void;
+    onremove: (id: string) => void;
   };
-  let { doc, tool, settings, selected, size, origin, zoom, onselect, onadd, onedit }: Props = $props();
+  let { doc, tool, settings, selected, size, origin, zoom, onselect, onadd, onedit, onremove }: Props = $props();
 
   type Drag =
     | { kind: 'draw'; start: Point; mark?: Mark }
@@ -32,6 +33,9 @@
   let page: Konva.Group;
   let drag: Drag | undefined;
   let mounted = $state(false);
+  /** The words being typed: a new mark, or a copy of the one being edited. */
+  let editing = $state<{ mark: Text; isNew: boolean } | null>(null);
+  let field = $state() as HTMLTextAreaElement | undefined;
 
   /** A large image gets a coarser preview, so the browser doesn't run out of canvas memory. */
   const MOST_PIXELS = 16_000_000;
@@ -46,12 +50,35 @@
   const chosen = () => doc.marks.find((m) => m.id === selected);
 
   const newMark = (from: Point, to: Point): Mark | undefined =>
-    tool === 'arrow' ? { id: crypto.randomUUID(), type: 'arrow', from, to, colour: settings.colour, width: settings.thickness } : undefined;
+    tool === 'arrow' ? { id: crypto.randomUUID(), type: 'arrow', from, to, colour: settings.colours.arrow, width: settings.thickness } : undefined;
+
+  async function type(mark: Text, isNew: boolean) {
+    editing = { mark, isNew };
+    onselect(null);
+    await tick();
+    field?.focus();
+  }
+
+  /** Keeps what was typed. Emptying a mark removes it. */
+  function commit(keep = true) {
+    if (!editing) return;
+    const { mark, isNew } = editing;
+    const text = field?.value.trimEnd() ?? '';
+    editing = null;
+    if (!keep) return;
+    if (!text) {
+      if (!isNew) onremove(mark.id);
+      return;
+    }
+    const next = { ...mark, text, ...textBox(text, mark.fontSize) };
+    if (isNew) onadd(next);
+    else if (text !== mark.text) onedit(next);
+  }
 
   /** Draws the marks, with the one being dragged in its new shape, and the handles of the chosen one. */
   function paint() {
     const moving = drag?.mark;
-    const marks = doc.marks.map((m) => (moving && m.id === moving.id ? moving : m));
+    const marks = doc.marks.filter((m) => m.id !== editing?.mark.id).map((m) => (moving && m.id === moving.id ? moving : m));
     if (drag?.kind === 'draw' && moving) marks.push(moving);
     page.destroyChildren();
     for (const mark of marks) page.add(shapeFor(mark));
@@ -68,7 +95,12 @@
     layer.batchDraw();
   }
 
-  function press() {
+  function press(e: { evt: Event }) {
+    // Pressing elsewhere finishes the words being typed.
+    if (editing) {
+      commit();
+      if (tool === 'text') return;
+    }
     const at = pointer();
     const current = chosen();
     if (current) {
@@ -85,7 +117,14 @@
       return;
     }
     onselect(null);
-    if (tool !== 'select') drag = { kind: 'draw', start: at };
+    if (tool === 'text') {
+      // The press would otherwise take the focus back from the new field.
+      e.evt.preventDefault();
+      const mark = { id: crypto.randomUUID(), type: 'text', x: at.x, y: at.y, text: '', colour: settings.colours.text, fontSize: settings.fontSize } as const;
+      void type({ ...mark, ...textBox(' ', mark.fontSize) }, true);
+    } else if (tool !== 'select') {
+      drag = { kind: 'draw', start: at };
+    }
   }
 
   function move() {
@@ -134,6 +173,13 @@
     stage.on('pointerdown', press);
     stage.on('pointermove', move);
     stage.on('pointerup', release);
+    // Konva's own double-click needs the same shape twice, and each click redraws the shapes.
+    holder.addEventListener('dblclick', (e) => {
+      stage.setPointersPositions(e);
+      const at = pointer();
+      const mark = [...doc.marks].reverse().find((m) => m.type === 'text' && hits(m, at, 0));
+      if (mark?.type === 'text') void type(mark, false);
+    });
     window.addEventListener('pointerup', release);
     mounted = true;
     return () => {
@@ -149,12 +195,37 @@
     const pixels = size.width * size.height * zoom * zoom;
     layer.getCanvas().setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MOST_PIXELS / Math.max(1, pixels))));
     page.position(origin);
-    void [doc, selected];
+    void [doc, selected, editing];
     paint();
+  });
+
+  // Choosing another tool finishes the words being typed.
+  $effect(() => {
+    void tool;
+    untrack(commit);
   });
 </script>
 
 <div class={['stage', tool]} bind:this={holder} data-testid="stage"></div>
+{#if editing}
+  <textarea
+    bind:this={field}
+    aria-label="Text on the image"
+    rows={Math.max(1, editing.mark.text.split('\n').length)}
+    value={editing.mark.text}
+    style:left="{(origin.x + editing.mark.x) * zoom}px"
+    style:top="{(origin.y + editing.mark.y) * zoom}px"
+    style:font-size="{editing.mark.fontSize * zoom}px"
+    onblur={() => commit()}
+    onkeydown={(e) => {
+      if (e.key === 'Escape') commit(false);
+      else if (e.key === 'Enter' && !e.shiftKey) commit();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }}
+  ></textarea>
+{/if}
 
 <style>
   .stage {
@@ -165,5 +236,17 @@
   }
   .select {
     cursor: default;
+  }
+  textarea {
+    position: absolute;
+    min-width: 14em;
+    padding: 0.75em 1.1em;
+    field-sizing: content;
+    resize: none;
+    background: var(--surface);
+    border: 2px solid var(--primary);
+    border-radius: var(--corner-small);
+    font-weight: 600;
+    line-height: 1.3;
   }
 </style>

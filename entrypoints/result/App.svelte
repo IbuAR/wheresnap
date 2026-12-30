@@ -7,7 +7,8 @@
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import { flatten } from '../../lib/editor/render';
-  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Doc } from '../../lib/editor/model';
+  import { addMark, change, newHistory, redo, removeMark, replaceMark, undo, type Colour, type Doc, type Mark } from '../../lib/editor/model';
+  import { textBox } from '../../lib/editor/shapes';
   import Editor from './Editor.svelte';
   import Toolbar from './Toolbar.svelte';
   import ToolOptions from './ToolOptions.svelte';
@@ -34,7 +35,7 @@
   let dpr = $state(1);
   let history = $state.raw(newHistory());
   let tool = $state<Tool>('select');
-  let toolSettings = $state<ToolSettings>({ colour: 'red', thickness: 4 });
+  let toolSettings = $state<ToolSettings>({ colours: { arrow: 'red', text: 'red' }, thickness: 4, fontSize: 14 });
   let zoom = $state(1);
   let selectedId = $state<string | null>(null);
   const selected = $derived(history.present.marks.find((m) => m.id === selectedId));
@@ -43,18 +44,25 @@
   const size = $derived({ width, height });
   const image = () => flatten(canvas, history.present.marks, origin, dpr);
 
-  const apply = (next: Doc) => (history = change(history, next));
+  function apply(next: Doc) {
+    notice = null;
+    history = change(history, next);
+  }
+  function select(id: string | null) {
+    if (id) notice = null;
+    selectedId = id;
+  }
   const remove = () => selected && apply(removeMark(history.present, selected.id));
 
-  function setOptions(patch: Partial<ToolSettings>) {
-    toolSettings = { ...toolSettings, ...patch };
+  function setOptions({ colour, thickness, fontSize }: { colour?: Colour; thickness?: number; fontSize?: number }) {
+    if (colour && tool !== 'select') toolSettings.colours[tool] = colour;
+    if (thickness) toolSettings.thickness = thickness;
+    if (fontSize) toolSettings.fontSize = fontSize;
     // The chosen mark follows its options.
     if (!selected || (tool !== 'select' && tool !== selected.type)) return;
-    const changed = {
-      ...selected,
-      ...(patch.colour && { colour: patch.colour }),
-      ...(patch.thickness && { width: patch.thickness }),
-    };
+    let changed: Mark = colour ? { ...selected, colour } : selected;
+    if (thickness && changed.type === 'arrow') changed = { ...changed, width: thickness };
+    if (fontSize && changed.type === 'text') changed = { ...changed, fontSize, ...textBox(changed.text, fontSize) };
     apply(replaceMark(history.present, changed));
   }
 
@@ -119,6 +127,7 @@
       ontool={(t) => {
         tool = t;
         selectedId = null;
+        notice = null;
       }}
       onundo={() => (history = undo(history))}
       onredo={() => (history = redo(history))}
@@ -144,14 +153,17 @@
   {#if ready}
     <!-- Always takes its space, so the image doesn't move when the options change. -->
     <div class="options-row">
-      <ToolOptions {tool} settings={toolSettings} {selected} onchange={setOptions} ondelete={remove} />
+      {#if notice}
+        <!-- A message takes the options' place, so the image stays put. -->
+        <div class="notice" style:width="{width * zoom}px"><Message kind={notice.kind}>{notice.text}</Message></div>
+      {:else}
+        <ToolOptions {tool} settings={toolSettings} {selected} onchange={setOptions} ondelete={remove} />
+      {/if}
     </div>
     <Zoom {zoom} onchange={(z) => (zoom = z)} />
   {/if}
-  {#if notice}
-    <div class="notice" style:width="{width}px"><Message kind={notice.kind}>{notice.text}</Message></div>
-  {/if}
-  <div class="capture" hidden={gone}>
+  <!-- Working on the image dismisses the message. -->
+  <div class="capture" hidden={gone} onpointerdown={() => (notice = null)}>
     <canvas
       bind:this={canvas}
       data-testid="capture"
@@ -173,9 +185,10 @@
         {origin}
         {zoom}
         selected={selectedId}
-        onselect={(id) => (selectedId = id)}
+        onselect={select}
         onadd={(mark) => apply(addMark(history.present, mark))}
         onedit={(mark) => apply(replaceMark(history.present, mark))}
+        onremove={(id) => apply(removeMark(history.present, id))}
       />
     {/if}
   </div>
@@ -216,6 +229,7 @@
     min-height: 54px;
   }
   .notice {
+    min-width: 320px;
     max-width: 100%;
   }
   .centre {

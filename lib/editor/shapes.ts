@@ -4,9 +4,28 @@ import type { Colour, Mark } from './model';
 
 export const inkOf = (colour: Colour) => COLORS[`mark-${colour}`];
 
+const padding = (fontSize: number) => ({ x: fontSize * 1.1, y: fontSize * 0.75 });
+const lettering = (fontSize: number) => ({ fontSize, fontFamily: 'Overpass, sans-serif', fontStyle: '600', lineHeight: 1.3 });
+
+/** The size of the box that holds these words. */
+export function textBox(text: string, fontSize: number) {
+  const node = new Konva.Text({ text, ...lettering(fontSize) });
+  const pad = padding(fontSize);
+  const size = { width: node.width() + pad.x * 2, height: node.height() + pad.y * 2 };
+  node.destroy();
+  return size;
+}
+
 /** The one way a mark is drawn, on screen and in the export. Positions are in page coordinates. */
 export function shapeFor(mark: Mark): Konva.Group {
   const group = new Konva.Group({ id: mark.id, name: 'mark' });
+  if (mark.type === 'text') {
+    const { x, y, width, height, fontSize } = mark;
+    const pad = padding(fontSize);
+    group.add(new Konva.Rect({ x, y, width, height, fill: inkOf(mark.colour), cornerRadius: 4 }));
+    group.add(new Konva.Text({ x: x + pad.x, y: y + pad.y, text: mark.text, ...lettering(fontSize), fill: mark.colour === 'yellow' ? COLORS['mark-black'] : '#ffffff' }));
+    return group;
+  }
   const { from, to, width } = mark;
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const head = 8 + width * 2;

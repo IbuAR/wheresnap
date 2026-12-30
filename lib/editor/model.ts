@@ -6,7 +6,10 @@ export type Point = { x: number; y: number };
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Colour = 'red' | 'blue' | 'green' | 'yellow' | 'black';
 
-export type Mark = { id: string } & ({ type: 'arrow'; from: Point; to: Point; colour: Colour; width: number });
+export type Arrow = { id: string; type: 'arrow'; from: Point; to: Point; colour: Colour; width: number };
+/** x, y, width and height are the coloured box behind the words. */
+export type Text = { id: string; type: 'text'; text: string; colour: Colour; fontSize: number } & Rect;
+export type Mark = Arrow | Text;
 
 export type Doc = { marks: Mark[]; crop: Rect | null };
 export type History = { past: Doc[]; present: Doc; future: Doc[] };
@@ -25,13 +28,19 @@ export const removeMark = (doc: Doc, id: string): Doc => ({ ...doc, marks: doc.m
 export const rectOf = (a: Point, b: Point): Rect => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) });
 export const inside = (r: Rect, p: Point) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 
-export const boundsOf = (mark: Mark): Rect => rectOf(mark.from, mark.to);
+export const boundsOf = (mark: Mark): Rect =>
+  mark.type === 'arrow' ? rectOf(mark.from, mark.to) : { x: mark.x, y: mark.y, width: mark.width, height: mark.height };
 
 /** The mark as it looks when its box changes from one shape to another. A box dragged inside out flips it. */
 export function reshape(mark: Mark, from: Rect, to: Rect): Mark {
-  const along = (v: number, a: number, size: number, b: number, next: number) => (size ? b + ((v - a) * next) / size : b + (v - a));
-  const map = (p: Point) => ({ x: along(p.x, from.x, from.width, to.x, to.width), y: along(p.y, from.y, from.height, to.y, to.height) });
-  return { ...mark, from: map(mark.from), to: map(mark.to) };
+  if (mark.type === 'arrow') {
+    const along = (v: number, a: number, size: number, b: number, next: number) => (size ? b + ((v - a) * next) / size : b + (v - a));
+    const map = (p: Point) => ({ x: along(p.x, from.x, from.width, to.x, to.width), y: along(p.y, from.y, from.height, to.y, to.height) });
+    return { ...mark, from: map(mark.from), to: map(mark.to) };
+  }
+  // Letters aren't stretched: the box keeps its shape and follows the dragged height.
+  const scale = from.height ? Math.max(0.2, Math.abs(to.height) / from.height) : 1;
+  return { ...mark, x: to.x, y: to.y, width: from.width * scale, height: from.height * scale, fontSize: mark.fontSize * scale };
 }
 
 export function moveMark(mark: Mark, dx: number, dy: number): Mark {
@@ -41,6 +50,7 @@ export function moveMark(mark: Mark, dx: number, dy: number): Mark {
 
 /** Whether a point is on the mark, allowing `slack` around thin lines. */
 export function hits(mark: Mark, p: Point, slack: number): boolean {
+  if (mark.type !== 'arrow') return inside(boundsOf(mark), p);
   const { from, to } = mark;
   const dx = to.x - from.x;
   const dy = to.y - from.y;

@@ -17,10 +17,14 @@ test('select mark: move, resize, recolour and delete, each undoable', async ({ c
   await drag(result, [500, 120], [500, 160]); // move
   expect(await colours([500, 120], [500, 160])).toEqual([WHITE, RED]);
   await drag(result, [600, 160], [700, 160]); // the right-hand handle
-  expect(await colours([650, 160])).toEqual([RED]);
   await expect(result.getByText('Arrow selected')).toBeVisible();
+  expect(await colours([650, 160])).toEqual([RED]);
+  // Pressing the arrow dismisses the "Copied" message and brings its options back.
+  const middle = await at(result, 550, 160);
+  await result.mouse.click(middle.x, middle.y);
   await result.getByRole('button', { name: 'blue' }).click();
   expect(await colours([650, 160])).toEqual([BLUE]);
+  await result.mouse.click(middle.x, middle.y);
   await result.getByRole('button', { name: 'Delete' }).click();
   expect(await colours([650, 160])).toEqual([WHITE]);
 

@@ -46,3 +46,17 @@ describe('changing a mark', () => {
     expect(hits(arrow, { x: 45, y: 14 }, 6)).toBe(false);
   });
 });
+
+describe('text marks', () => {
+  const text: Mark = { id: 't', type: 'text', x: 20, y: 20, width: 100, height: 30, text: 'Broken', colour: 'red', fontSize: 14 };
+
+  it('keep their shape and grow their letters when resized', () => {
+    expect(reshape(text, boundsOf(text), { x: 20, y: 20, width: 100, height: 60 })).toMatchObject({ x: 20, y: 20, width: 200, height: 60, fontSize: 28 });
+    expect(moveMark(text, 3, 4)).toMatchObject({ x: 23, y: 24, width: 100, height: 30 });
+  });
+
+  it('are found anywhere in their box', () => {
+    expect(hits(text, { x: 110, y: 45 }, 4)).toBe(true);
+    expect(hits(text, { x: 130, y: 45 }, 4)).toBe(false);
+  });
+});

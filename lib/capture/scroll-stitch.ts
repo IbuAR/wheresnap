@@ -19,12 +19,15 @@ export class Cancelled extends Error {
   }
 }
 
+/** A page that has navigated or closed can't be restored, and needn't be; the capture's own error stands. */
+export const restore = (api: CaptureApi, tab: Tab) => api.run(tab.id, restorePage, []).catch((error) => console.warn('Page not restored', error));
+
 export async function captureFullPage(api: CaptureApi, tab: Tab, options: Options = {}): Promise<Shot> {
   await api.run(tab.id, preparePage, []);
   try {
     return await stitch(api, tab, options);
   } finally {
-    await api.run(tab.id, restorePage, []);
+    await restore(api, tab);
   }
 }
 

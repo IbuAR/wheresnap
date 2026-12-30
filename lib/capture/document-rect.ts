@@ -3,9 +3,9 @@ import type { CaptureApi, Tab } from './api';
 import { PageChanged } from './errors';
 import { maxPageHeight } from './limits';
 import { measurePage } from './page';
-import { layOutWholePage, preparePage, restorePage } from './page-state';
+import { layOutWholePage, preparePage } from './page-state';
 import { loadLazyContent } from './preload';
-import { Cancelled, LOAD_CAP, type Options } from './scroll-stitch';
+import { Cancelled, LOAD_CAP, restore, type Options } from './scroll-stitch';
 import { nextPaint } from './visible';
 
 /** Firefox can capture a page-relative rectangle, so the whole page comes in one image. */
@@ -29,6 +29,6 @@ export async function captureDocument(api: CaptureApi, tab: Tab, { isCancelled, 
     await check();
     return { parts: [{ blob, x: 0, y: 0 }], width: size.width, height, dpr: size.dpr, cut: size.height > limit };
   } finally {
-    await api.run(tab.id, restorePage, []);
+    await restore(api, tab);
   }
 }

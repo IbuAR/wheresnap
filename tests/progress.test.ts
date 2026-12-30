@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { capture } from '../lib/capture';
 import { PageChanged } from '../lib/capture/errors';
 import { captureFullPage } from '../lib/capture/scroll-stitch';
 import { fakePage, TAB } from './fake-page';
@@ -25,5 +26,18 @@ describe('full-page progress', () => {
     fake.answers.hideRepeats = () => false;
     await expect(captureFullPage(fake.api, TAB)).rejects.toBeInstanceOf(PageChanged);
     expect(fake.captures).toHaveLength(0);
+  });
+});
+
+describe('a restore that fails', () => {
+  it.each(['stitch', 'rect'] as const)('keeps the page-changed error (%s)', async (fullPage) => {
+    const fake = page();
+    fake.api.fullPage = fullPage;
+    fake.answers.hideRepeats = () => false;
+    fake.answers.layOutWholePage = () => false;
+    fake.answers.restorePage = () => {
+      throw new Error('Cannot access contents of the page');
+    };
+    await expect(capture(fake.api, TAB, 'full')).rejects.toBeInstanceOf(PageChanged);
   });
 });

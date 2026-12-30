@@ -6,6 +6,7 @@
   import Toggle from '../../lib/ui/Toggle.svelte';
   import { getSettings, updateSettings, type Settings } from '../../lib/settings';
   import BarPreview from './BarPreview.svelte';
+  import FileName from './FileName.svelte';
 
   let settings = $state<Settings>();
   let shortcuts = $state<{ name: string; keys: string }[]>([]);
@@ -69,6 +70,7 @@
         <span class="label">PDF pages</span>
         <Choice label="PDF pages" value={settings.pdfPages} options={[{ value: 'long', label: 'One long page' }, { value: 'a4', label: 'Split into A4' }]} onchange={(pdfPages) => set({ pdfPages })} />
       </div>
+      <FileName {settings} onchange={(fileName) => set({ fileName })} />
     </section>
 
     <section aria-labelledby="shortcuts">

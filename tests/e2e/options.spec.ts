@@ -34,3 +34,22 @@ test('options: shows the shortcuts', async ({ context, extensionId }) => {
   for (const name of ['Visible area', 'Selected area', 'Full page']) await expect(options.getByText(name, { exact: true })).toBeVisible();
   await expect(options.getByRole('button', { name: 'Change shortcuts' })).toBeVisible();
 });
+
+test('pattern: an unknown part is explained and not saved; a good one names the file', async ({ context, worker, extensionId }) => {
+  const options = await openOptions(context, extensionId);
+  const field = options.getByRole('textbox', { name: 'File name' });
+  await field.fill('{mode}-{domain}');
+  await expect(options.getByText('Example: visible-staging.fernhill.example.png')).toBeVisible();
+  await field.fill('{domain}_{when}');
+  await expect(options.getByText('{when} isn’t a known part. Use domain, title, date, time or mode.')).toBeVisible();
+  await options.reload();
+  await expect(field).toHaveValue('{mode}-{domain}');
+  await field.fill('');
+  await options.getByRole('button', { name: 'title' }).click();
+  await expect(field).toHaveValue('{title}');
+
+  const page = await openPage(context, 'basic.html');
+  const result = await capture(context, worker, extensionId, page, 'visible');
+  await result.getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(result.getByLabel('File name')).toHaveValue('Basic test page');
+});

@@ -3,7 +3,7 @@
   import { browser } from 'wxt/browser';
   import { copyImage } from '../../lib/export/copy';
   import DownloadPanel from './DownloadPanel.svelte';
-  import { defaultName } from '../../lib/export/filename';
+  import { fileName } from '../../lib/export/filename';
   import Message from '../../lib/ui/Message.svelte';
   import Button from '../../lib/ui/Button.svelte';
   import Brand from '../../lib/ui/Brand.svelte';
@@ -54,7 +54,7 @@
     width = canvas.width / record.dpr;
     address = page.address;
     label = settings.bar ? `Screenshot of ${info.title}, ${info.url}, ${info.time}` : `Screenshot of ${info.title}`;
-    name = defaultName(record.url, record.time);
+    name = fileName(settings.fileName, record);
     if (record.cut) notice = { kind: 'warning', text: 'This page is too tall to capture in full. The image stops before the end of the page.' };
     ready = true;
   });

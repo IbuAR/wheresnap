@@ -1,3 +1,5 @@
+import type { CaptureMode } from '../types';
+
 const two = (n: number) => String(n).padStart(2, '0');
 
 export const EXTENSIONS = { png: 'png', jpeg: 'jpg', pdf: 'pdf' } as const;
@@ -24,7 +26,16 @@ export function safeName(name: string): string {
   return clean || 'screenshot';
 }
 
-export function defaultName(url: string, ms: number): string {
-  const { date, time } = stamp(ms);
-  return safeName(`${domainOf(url)}_${date}_${time}`);
+export type About = { url: string; title: string; time: number; mode: CaptureMode };
+
+export const PARTS = ['domain', 'title', 'date', 'time', 'mode'] as const;
+
+/** The first {part} in the pattern that means nothing, if there is one. */
+export const unknownPart = (pattern: string) => pattern.match(/\{[^{}]*\}/g)?.find((p) => !(PARTS as readonly string[]).includes(p.slice(1, -1)));
+
+export function fileName(pattern: string, { url, title, time, mode }: About): string {
+  const values: Record<string, string> = { domain: domainOf(url), title, mode, ...stamp(time) };
+  return safeName(pattern.replace(/\{(\w+)\}/g, (whole, part: string) => values[part] ?? whole));
 }
+
+export const defaultName = (url: string, time: number) => fileName('{domain}_{date}_{time}', { url, time, title: '', mode: 'visible' });

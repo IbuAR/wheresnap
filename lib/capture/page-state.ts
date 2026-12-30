@@ -15,6 +15,7 @@ export function restorePage() {
   const g = globalThis as unknown as { __wheresnap?: State };
   const state = g.__wheresnap;
   if (!state) return;
+  for (const element of document.querySelectorAll<HTMLElement>('[data-wheresnap-fixed]')) delete element.dataset.wheresnapFixed;
   for (const [element, style] of state.styles) {
     if (style === null) element.removeAttribute('style');
     else element.setAttribute('style', style);
@@ -22,4 +23,32 @@ export function restorePage() {
   scrollTo({ left: state.x, top: state.y, behavior: 'instant' });
   state.sheet.remove();
   delete g.__wheresnap;
+}
+
+/**
+ * Sticky elements go back into the normal flow, so they show once where they belong.
+ * Fixed ones are shown only in the first part (those in the top half) or the last (the rest).
+ */
+export function hideRepeats(isFirst: boolean, isLast: boolean) {
+  const state = (globalThis as unknown as { __wheresnap?: State }).__wheresnap;
+  if (!state) return;
+  const keep = (element: HTMLElement) => {
+    if (!state.styles.has(element)) state.styles.set(element, element.getAttribute('style'));
+  };
+  for (const element of document.querySelectorAll<HTMLElement>('body *')) {
+    const known = element.dataset.wheresnapFixed;
+    const position = known ? 'fixed' : getComputedStyle(element).position;
+    if (position === 'sticky') {
+      keep(element);
+      element.style.setProperty('position', 'relative', 'important');
+      for (const side of ['top', 'right', 'bottom', 'left']) element.style.setProperty(side, 'auto', 'important');
+    } else if (position === 'fixed') {
+      keep(element);
+      // Decided the first time it is seen, before we hide it.
+      const where = known ?? (element.getBoundingClientRect().top < innerHeight / 2 ? 'top' : 'bottom');
+      element.dataset.wheresnapFixed = where;
+      const show = where === 'top' ? isFirst : isLast;
+      element.style.setProperty('visibility', show ? 'visible' : 'hidden', 'important');
+    }
+  }
 }

@@ -1,7 +1,8 @@
 import type { Part, Shot } from '../types';
 import type { CaptureApi, Tab } from './api';
 import { measurePage, scrollPage } from './page';
-import { preparePage, restorePage } from './page-state';
+import { nextPaint } from './visible';
+import { hideRepeats, preparePage, restorePage } from './page-state';
 
 /** Chrome allows two captures a second. */
 const BETWEEN_CAPTURES = 550;
@@ -31,6 +32,8 @@ async function stitch(api: CaptureApi, tab: Tab, { isCancelled }: Options): Prom
     if (i) await api.wait(BETWEEN_CAPTURES);
     if (isCancelled?.()) throw new Cancelled();
     const y = await api.run(tab.id, scrollPage, [i * size.viewportHeight]);
+    await api.run(tab.id, hideRepeats, [i === 0, i === count - 1]);
+    await api.run(tab.id, nextPaint, []);
     parts.push({ blob: await api.captureVisible(tab.windowId), x: 0, y });
   }
   return { parts, width: size.width, height: Math.max(size.height, size.viewportHeight), dpr: size.dpr, cut: false };

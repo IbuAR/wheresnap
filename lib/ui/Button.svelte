@@ -13,7 +13,7 @@
   let { kind = 'primary', icon, wide = false, children, ...rest }: Props = $props();
 </script>
 
-<button type="button" class={kind} class:wide {...rest}>
+<button type="button" class={[kind, { wide }]} {...rest}>
   {#if icon}<Icon name={icon} size={18} />{/if}
   {@render children()}
 </button>

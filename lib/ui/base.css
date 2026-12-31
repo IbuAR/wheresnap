@@ -1,0 +1,44 @@
+@import './tokens.css';
+
+@font-face {
+  font-family: Overpass;
+  src: url('/assets/fonts/Overpass.ttf') format('truetype');
+  font-weight: 100 900;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 14px/20px Overpass, sans-serif;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+/* Text styles from the design. */
+.title { font: 700 22px/30px Overpass, sans-serif; }
+.heading { font: 700 17px/24px Overpass, sans-serif; }
+.label { font-weight: 600; }
+.small { font-size: 13px; line-height: 18px; }
+.muted { color: var(--muted); }
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}

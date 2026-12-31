@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "rect-prototype",
+  "version": "1",
+  "permissions": ["activeTab", "scripting"],
+  "background": { "scripts": ["background.js"] },
+  "action": { "default_area": "navbar" },
+  "browser_specific_settings": { "gecko": { "id": "proto@wheresnap.app" } }
+}

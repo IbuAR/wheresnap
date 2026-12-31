@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Lazy images test page</title>
+<style>html,body{margin:0;background:#fff}img{display:block;width:100px;height:100px}.gap{height:2900px}</style></head>
+<body><div class="gap"></div>
+<img loading="lazy" src="/green.svg?delay=400" alt="native">
+<div class="gap"></div>
+<img id="observed" data-src="/green.svg?delay=200" alt="observed">
+<div class="gap"></div>
+<script>
+  const never = new URLSearchParams(location.search).has('never');
+  new IntersectionObserver((entries, o) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.src = e.target.dataset.src; o.unobserve(e.target); }
+  }).observe(document.getElementById('observed'));
+  if (never) document.querySelector('[alt=native]').src = '/green.svg?delay=600000';
+</script></body></html>
